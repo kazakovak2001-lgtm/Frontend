@@ -3,15 +3,15 @@
   "delivery": "MAR-004",
   "frontend": {
     "repository": "kazakovak2001-lgtm/Frontend",
-    "runtimeSha": "85f5370489aeac4b3c28e9547b5186de9139a64b",
+    "runtimeSha": "0edb384eeb225f578f679a4759427a85c801124c",
     "candidateBranch": "main"
   },
   "backend": {
     "repository": "kazakovak2001-lgtm/RobloxAIStudio2",
     "releaseBranch": "release/cutover-1e-candidate",
-    "runtimeSha": "ca974b53931e71535036924cd2ac1b68a55c31c6",
+    "runtimeSha": "27c66fdb2f128db86090d8c677e62132a203cc8d",
     "candidateBranch": "release/cutover-1e-candidate",
-    "candidateSha": "ca974b53931e71535036924cd2ac1b68a55c31c6"
+    "candidateSha": "27c66fdb2f128db86090d8c677e62132a203cc8d"
   },
   "contract": {
     "backendPaths": [
