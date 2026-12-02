@@ -8,8 +8,8 @@ All browser calls pass through `src/services/backendApi.ts`. It normalizes API e
 
 ## Current exact runtime pair
 
-- Frontend runtime baseline: `53eddd8b52ced75a6cd65328ab7e9eec146fd4a7`
-- Backend runtime baseline: `1c8976742e39099ab569fc273a200aca5f5723ba` (`release/cutover-1e-candidate`)
+- Frontend runtime baseline: `4ed1b2373e5869296e0e280d23e7fc71d3eee3e9`
+- Backend runtime baseline: `db2b47d26c8470cce47686949026b3f238429bef` (`release/cutover-1e-candidate`)
 - Single pin authority: `config/integration/paired-release.json`
 
 Production, clean-clone, and PostgreSQL restart workflows resolve the backend
@@ -129,8 +129,10 @@ browser QA are also required before merge.
 ### Protected production contract (INT-201)
 
 `Production Paired Contract` is a required Frontend CI job. It checks out the
-exact backend candidate declared by `config/integration/paired-release.json`,
-currently `fa868eac4276eda68db61e4c124f8d0f6eb51a74`, builds its backend-only image,
+exact backend commit declared as `backend.candidateSha` in
+`config/integration/paired-release.json` (by SHA, not by branch tip; the job
+only requires that commit to be an ancestor of `release/cutover-1e-candidate`),
+builds its backend-only image,
 starts it with `NODE_ENV=production` and runs all 40 integration checks from the
 exact Frontend pull-request head or push commit. `Merge Gate` depends on this
 job, so an authentication, ownership-isolation, realtime, generation, module or
