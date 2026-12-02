@@ -47,12 +47,17 @@ jobs:
           [[ "$backend_sha" =~ ^[0-9a-f]{40}$ ]]
           echo "INT1B_BACKEND_SHA=$backend_sha" >> "$GITHUB_ENV"
 
-      - name: Checkout trusted backend release branch
+      - name: Checkout exact backend candidate
         uses: actions/checkout@v4
         with:
           repository: kazakovak2001-lgtm/RobloxAIStudio2
-          ref: release/cutover-1e-candidate
+          ref: ${{ env.INT1B_BACKEND_SHA }}
           path: backend-source
+          fetch-depth: 0
+      - name: Verify backend candidate is on the trusted release branch
+        run: |
+          git -C backend-source fetch --no-tags origin release/cutover-1e-candidate
+          git -C backend-source merge-base --is-ancestor "$INT1B_BACKEND_SHA" FETCH_HEAD
 
       - name: Record exact source identities
         run: |

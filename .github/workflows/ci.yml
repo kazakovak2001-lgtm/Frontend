@@ -218,12 +218,17 @@ jobs:
           backend_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync('config/integration/paired-release.json','utf8')); if (pair.backend.repository !== 'kazakovak2001-lgtm/RobloxAIStudio2' || pair.backend.releaseBranch !== 'release/cutover-1e-candidate') process.exit(2); process.stdout.write(pair.backend.candidateSha)")"
           [[ "$backend_sha" =~ ^[0-9a-f]{40}$ ]]
           echo "INT201_BACKEND_SHA=$backend_sha" >> "$GITHUB_ENV"
-      - name: Checkout trusted backend release branch
+      - name: Checkout exact backend candidate
         uses: actions/checkout@v4
         with:
           repository: kazakovak2001-lgtm/RobloxAIStudio2
-          ref: release/cutover-1e-candidate
+          ref: ${{ env.INT201_BACKEND_SHA }}
           path: backend-source
+          fetch-depth: 0
+      - name: Verify backend candidate is on the trusted release branch
+        run: |
+          git -C backend-source fetch --no-tags origin release/cutover-1e-candidate
+          git -C backend-source merge-base --is-ancestor "$INT201_BACKEND_SHA" FETCH_HEAD
       - name: Verify and record exact contract sources
         run: |
           test "$(git rev-parse HEAD)" = "$INT201_FRONTEND_SHA"
