@@ -211,6 +211,29 @@ test("run descriptions distinguish active, completed, failed and idle", () => {
   );
 });
 
+test("cancelling is an in-progress cancel; cancelled is a finished one", () => {
+  assert.equal(
+    describeWorkspaceRun("cancelling"),
+    "The latest known run is being cancelled.",
+  );
+  assert.equal(
+    describeWorkspaceRun("cancelled"),
+    "The latest known run was cancelled.",
+  );
+  assert.notEqual(
+    describeWorkspaceRun("cancelling"),
+    describeWorkspaceRun("cancelled"),
+  );
+});
+
+test("an unknown status is never shown as cancelled", () => {
+  // A missing or failed status reads as unknown, never as a finished cancel.
+  assert.notEqual(
+    describeWorkspaceRun("unknown"),
+    describeWorkspaceRun("cancelled"),
+  );
+});
+
 test("an unrecognized run status is never folded into 'no active generation run'", () => {
   const described = describeWorkspaceRun("some-future-backend-status");
   assert.notEqual(described, "No active generation run is reported.");

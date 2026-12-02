@@ -8,8 +8,8 @@ All browser calls pass through `src/services/backendApi.ts`. It normalizes API e
 
 ## Current exact runtime pair
 
-- Frontend runtime baseline: `4ed1b2373e5869296e0e280d23e7fc71d3eee3e9`
-- Backend runtime baseline: `db2b47d26c8470cce47686949026b3f238429bef` (`release/cutover-1e-candidate`)
+- Frontend runtime baseline: `85f5370489aeac4b3c28e9547b5186de9139a64b` (RELEASE-BASELINE-1; valid once committed)
+- Backend runtime baseline: `ca974b53931e71535036924cd2ac1b68a55c31c6` (RELEASE-BASELINE-1; valid once committed)
 - Single pin authority: `config/integration/paired-release.json`
 
 Production, clean-clone, and PostgreSQL restart workflows resolve the backend

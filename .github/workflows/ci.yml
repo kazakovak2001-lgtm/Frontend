@@ -358,6 +358,24 @@ jobs:
           docker rm --force roblox-ai-studio-frontend-int-201 || true
           docker rm --force roblox-ai-studio-backend-int-201 || true
 
+  lockfile-release-age:
+    name: Lockfile Release-Age Guard
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Compare package-lock.json with the base branch
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          git show "$BASE_SHA:package-lock.json" > "$RUNNER_TEMP/base-lock.json"
+          node scripts/ci/check-lockfile-release-age.mjs --base "$RUNNER_TEMP/base-lock.json" --head package-lock.json
+
   gate:
     name: Merge Gate
     runs-on: ubuntu-latest
@@ -372,6 +390,7 @@ jobs:
         responsive-qa,
         frontend-image,
         production-contract,
+        lockfile-release-age,
       ]
     steps:
       - run: echo "All Frontend checks passed"
