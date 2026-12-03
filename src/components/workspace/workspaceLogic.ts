@@ -236,6 +236,10 @@ export function describeWorkspaceRun(status: string): string {
   if (["failed", "error"].includes(status)) {
     return "The latest known run needs attention.";
   }
+  if (status === "cancelling") {
+    // Cancel was accepted; the run has not ended yet.
+    return "The latest known run is being cancelled.";
+  }
   if (status === "cancelled") {
     return "The latest known run was cancelled.";
   }

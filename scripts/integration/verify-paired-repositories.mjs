@@ -84,29 +84,78 @@ if (manifest.contract?.authentication !== "credentialed-rbac") {
 await assertFile(resolve(frontendRoot, ".git"), "Frontend checkout");
 await assertFile(resolve(backendRoot, ".git"), "Backend checkout");
 
-const expectedFrontendSha = process.env.INTEGRATION_FRONTEND_SHA;
-const expectedBackendSha =
-  process.env.INTEGRATION_BACKEND_SHA ?? manifest.backend?.candidateSha;
-assertSha(expectedFrontendSha, "INTEGRATION_FRONTEND_SHA");
-assertSha(expectedBackendSha, "INTEGRATION_BACKEND_SHA");
-assertSha(manifest.backend?.candidateSha, "manifest.backend.candidateSha");
-if (expectedBackendSha !== manifest.backend.candidateSha) {
-  fail(
-    `Backend manifest mismatch: expected ${manifest.backend.candidateSha}, received ${expectedBackendSha}`,
-  );
+const pinnedFrontendSha = manifest.frontend?.runtimeSha;
+const pinnedBackendSha = manifest.backend?.candidateSha;
+assertSha(pinnedFrontendSha, "manifest.frontend.runtimeSha");
+assertSha(pinnedBackendSha, "manifest.backend.candidateSha");
+
+// Optional caller expectations. They must equal the manifest pins. They are
+// never compared with HEAD, because committing a pin change creates a new HEAD.
+for (const [name, expected, pinned] of [
+  [
+    "INTEGRATION_FRONTEND_SHA",
+    process.env.INTEGRATION_FRONTEND_SHA,
+    pinnedFrontendSha,
+  ],
+  [
+    "INTEGRATION_BACKEND_SHA",
+    process.env.INTEGRATION_BACKEND_SHA,
+    pinnedBackendSha,
+  ],
+]) {
+  if (expected === undefined || expected === "") continue;
+  assertSha(expected, name);
+  if (expected !== pinned) {
+    fail(
+      `${name} does not match the manifest pin: expected ${pinned}, received ${expected}`,
+    );
+  }
 }
+
+// The pinned product commit must exist in its checkout and be an ancestor of
+// the current HEAD. HEAD may be a later administrative commit on top of it.
+function assertPinnedAncestor(root, sha, label) {
+  try {
+    git(root, "cat-file", "-e", `${sha}^{commit}`);
+  } catch {
+    fail(`${label} pinned commit does not exist: ${sha}`);
+  }
+  try {
+    execFileSync("git", ["merge-base", "--is-ancestor", sha, "HEAD"], {
+      cwd: root,
+      stdio: "pipe",
+    });
+  } catch {
+    fail(`${label} pinned commit ${sha} is not an ancestor of HEAD`);
+  }
+}
+assertPinnedAncestor(frontendRoot, pinnedFrontendSha, "Frontend");
+assertPinnedAncestor(backendRoot, pinnedBackendSha, "Backend");
 
 const actualFrontendSha = git(frontendRoot, "rev-parse", "HEAD");
 const actualBackendSha = git(backendRoot, "rev-parse", "HEAD");
-if (actualFrontendSha !== expectedFrontendSha) {
-  fail(
-    `Frontend SHA mismatch: expected ${expectedFrontendSha}, received ${actualFrontendSha}`,
+
+// Cross-repository compatibility: the Backend release inventory must pin the
+// same runtime pair as this manifest.
+if (isCanonicalMar004Manifest) {
+  const backendInventory = JSON.parse(
+    await readFile(
+      resolve(backendRoot, "config/cutover/release-baseline.inventory.json"),
+      "utf8",
+    ),
   );
-}
-if (actualBackendSha !== expectedBackendSha) {
-  fail(
-    `Backend SHA mismatch: expected ${expectedBackendSha}, received ${actualBackendSha}`,
-  );
+  if (backendInventory.runtimePair?.backend?.commit !== pinnedBackendSha) {
+    fail(
+      `Backend inventory pins ${backendInventory.runtimePair?.backend?.commit}, manifest pins ${pinnedBackendSha}`,
+    );
+  }
+  if (
+    backendInventory.runtimePair?.frontend?.runtimeCommit !== pinnedFrontendSha
+  ) {
+    fail(
+      `Backend inventory pins frontend ${backendInventory.runtimePair?.frontend?.runtimeCommit}, manifest pins ${pinnedFrontendSha}`,
+    );
+  }
 }
 
 const actualFrontendRepository = normalizeRepository(
@@ -159,12 +208,15 @@ console.log(
       delivery: manifest.delivery,
       frontend: {
         repository: expectedFrontendRepository,
-        sha: actualFrontendSha,
+        pinnedSha: pinnedFrontendSha,
+        headSha: actualFrontendSha,
       },
       backend: {
         repository: expectedBackendRepository,
-        sha: actualBackendSha,
+        pinnedSha: pinnedBackendSha,
+        headSha: actualBackendSha,
       },
+      pinRule: "pinned commit exists and is an ancestor of HEAD",
       transports: manifest.contract.requiredTransports,
       authentication: manifest.contract.authentication,
       status: "verified",
