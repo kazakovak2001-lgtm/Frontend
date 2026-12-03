@@ -8,6 +8,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Checkbox } from "@/components/ui/checkbox";
 import { useAuth } from "@/contexts/AuthContext";
+import { AuthModeTabs, PasswordInput } from "@/components/auth/AuthParts";
 
 export const Route = createFileRoute("/register")({
   head: () => ({ meta: [{ title: "Create account — Roblox AI Studio" }] }),
@@ -57,6 +58,7 @@ function RegisterPage() {
       title="Create your account"
       subtitle="Start building Roblox games with AI."
     >
+      <AuthModeTabs active="register" />
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="name">Full name</Label>
@@ -79,9 +81,8 @@ function RegisterPage() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="password">Password</Label>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
@@ -89,9 +90,8 @@ function RegisterPage() {
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="confirm">Confirm password</Label>
-          <Input
+          <PasswordInput
             id="confirm"
-            type="password"
             placeholder="••••••••"
             value={confirm}
             onChange={(e) => setConfirm(e.target.value)}

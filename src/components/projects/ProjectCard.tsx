@@ -32,12 +32,14 @@ export function ProjectCard({
         aria-label={`Open ${project.name}`}
       >
         <div
-          className="relative h-32 w-full"
+          className="relative h-32 w-full bg-cover bg-center"
           style={{
-            background: `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
+            backgroundImage: project.coverUrl
+              ? `url(${project.coverUrl})`
+              : `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
           }}
         >
-          <div className="absolute inset-0 grid-bg opacity-40" />
+          <div className="absolute inset-0 bg-black/20" />
           <div className="absolute right-3 top-3">
             <StatusBadge status={project.status} />
           </div>

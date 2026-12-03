@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Sparkles,
@@ -21,7 +21,6 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/Logo";
-import { StudioCapabilities } from "@/components/StudioCapabilities";
 import { APP_NAME } from "@/constants";
 import heroPreview from "@/assets/hero-preview.jpg";
 import { cn } from "@/lib/utils";
@@ -207,6 +206,61 @@ function LandingHeader() {
   );
 }
 
+const HERO_GENRES = ["Simulator", "Obby", "Tycoon", "RPG"] as const;
+
+function HeroPromptBar() {
+  const navigate = useNavigate();
+  const [prompt, setPrompt] = useState("");
+  const [genre, setGenre] = useState<(typeof HERO_GENRES)[number]>("Simulator");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void navigate({
+      to: "/projects/new",
+      search: { prompt: prompt.trim() || undefined, genre },
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="mx-auto mt-10 max-w-2xl animate-fade-in">
+      <div className="flex items-center gap-2 rounded-2xl border border-primary/30 bg-card/70 p-2 shadow-glow backdrop-blur">
+        <Sparkles className="ml-3 h-5 w-5 shrink-0 text-primary" />
+        <input
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          aria-label="Describe your game"
+          placeholder="Describe your game… e.g. Mining simulator with pets"
+          className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm outline-none placeholder:text-muted-foreground"
+        />
+        <Button
+          type="submit"
+          className="bg-gradient-primary text-primary-foreground"
+        >
+          Build <ArrowRight className="ml-1 h-4 w-4" />
+        </Button>
+      </div>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {HERO_GENRES.map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={genre === g}
+            onClick={() => setGenre(g)}
+            className={cn(
+              "rounded-full border px-3.5 py-1 text-xs font-medium transition-colors",
+              genre === g
+                ? "border-primary bg-primary/15 text-primary"
+                : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground",
+            )}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
 function LandingPage() {
   return (
     <div className="min-h-screen bg-background">
@@ -232,25 +286,7 @@ function LandingPage() {
             designs, builds and ships it. From “Mining Simulator with pets and
             rebirths” to a playable game.
           </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 animate-fade-in sm:flex-row">
-            <Button
-              asChild
-              size="lg"
-              className="bg-gradient-primary text-primary-foreground shadow-glow"
-            >
-              <Link to="/register">
-                Start building <ArrowRight className="ml-1 h-4 w-4" />
-              </Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="outline"
-              className="border-border/60"
-            >
-              <Link to="/login">View dashboard demo</Link>
-            </Button>
-          </div>
+          <HeroPromptBar />
 
           {/* App preview */}
           <div className="relative mx-auto mt-16 max-w-5xl animate-scale-in">
@@ -264,11 +300,6 @@ function LandingPage() {
                 className="w-full"
               />
             </div>
-          </div>
-
-          {/* Studio capabilities */}
-          <div className="mx-auto mt-14 max-w-6xl text-left">
-            <StudioCapabilities />
           </div>
         </div>
       </section>

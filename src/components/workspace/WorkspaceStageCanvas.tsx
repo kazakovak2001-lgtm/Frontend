@@ -1,5 +1,6 @@
 import {
   Bot,
+  ChevronDown,
   Download,
   History,
   Plug,
@@ -34,6 +35,15 @@ import {
 import type { Agent, LogEntry, Project } from "@/types";
 import { formatDate } from "@/utils/format";
 import { cn } from "@/lib/utils";
+
+// Map UI stage names to workspace module stages for backend compatibility
+function mapStageToWorkspace(
+  stage: WorkspaceStage,
+): "define" | "generate" | "validate" | "integrate" | "operate" {
+  if (stage === "build") return "generate";
+  if (stage === "export") return "integrate";
+  return stage;
+}
 
 export function WorkspaceStageCanvas({
   activeStage,
@@ -180,8 +190,6 @@ export function WorkspaceStageCanvas({
               )}
             </Card>
           </div>
-
-          <ChatPanel project={project} />
         </div>
 
         <ToolSection
@@ -194,10 +202,11 @@ export function WorkspaceStageCanvas({
     );
   }
 
-  if (activeStage === "generate") {
+  // Build stage - maps to backend "generate"
+  if (activeStage === "build") {
     return (
       <StageSection
-        id="generate-stage-title"
+        id="build-stage-title"
         title="Generate the experience"
         description="Track the active execution, agent activity and live pipeline events."
       >
@@ -298,7 +307,7 @@ export function WorkspaceStageCanvas({
           title="Generation controls"
           description="Plan agent execution, inspect the DAG, compile the project and assemble Lua through the existing backend services."
         >
-          <WorkspaceModules project={project} stage="generate" />
+          <WorkspaceModules project={project} stage="build" />
         </ToolSection>
       </StageSection>
     );
@@ -322,11 +331,11 @@ export function WorkspaceStageCanvas({
     );
   }
 
-  if (activeStage === "integrate") {
+  if (activeStage === "export") {
     return (
       <StageSection
-        id="integrate-stage-title"
-        title="Integrate and export"
+        id="export-stage-title"
+        title="Validate package and deliver"
         description="Inspect the generated package, download the manifest and manage the Roblox Studio bridge."
       >
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.65fr)]">
@@ -355,9 +364,45 @@ export function WorkspaceStageCanvas({
               </div>
             </div>
             {manifest ? (
-              <pre className="max-h-[55vh] overflow-auto rounded-xl bg-background/70 p-4 font-mono text-xs text-muted-foreground">
-                {JSON.stringify(manifest, null, 2)}
-              </pre>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {(() => {
+                    const latest = manifest.executions?.[0];
+                    const steps = latest?.pipeline_steps ?? [];
+                    const done = steps.filter(
+                      (step) => step.status === "completed",
+                    ).length;
+                    return [
+                      ["Manifest", `v${manifest.version}`],
+                      ["Blueprint", `v${manifest.blueprint?.version ?? "?"}`],
+                      ["Executions", String(manifest.executions?.length ?? 0)],
+                      [
+                        "Latest steps",
+                        steps.length ? `${done}/${steps.length}` : "—",
+                      ],
+                    ].map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="rounded-xl border border-border/60 bg-background/40 p-3"
+                      >
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="mt-1 truncate text-sm font-semibold">
+                          {value}
+                        </p>
+                      </div>
+                    ));
+                  })()}
+                </div>
+                <details className="group rounded-lg border border-border/60 bg-background/30">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
+                    View Manifest JSON
+                    <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <pre className="max-h-[55vh] overflow-auto font-mono text-xs text-muted-foreground">
+                    {JSON.stringify(manifest, null, 2)}
+                  </pre>
+                </details>
+              </div>
             ) : (
               <p className="rounded-xl border border-dashed border-border/60 p-8 text-center text-sm text-muted-foreground">
                 Generate the project, then refresh its backend manifest.
@@ -368,7 +413,7 @@ export function WorkspaceStageCanvas({
           <Card className="space-y-5 border-border/60 bg-card/50 p-5">
             <div>
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Roblox Studio bridge</h2>
+                <h2 className="font-semibold">Roblox Studio Delivery</h2>
                 <div className="flex flex-wrap justify-end gap-2">
                   <Badge
                     variant="outline"
@@ -455,18 +500,51 @@ export function WorkspaceStageCanvas({
               </p>
             </Card>
 
-            <Card className="space-y-3 border-sky-500/30 bg-sky-500/5 p-4">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-sky-400" />
-                <p className="text-sm font-medium text-foreground">
-                  Project sync contract
-                </p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Project-scoped snapshot state reported by the backend. This is
-                separate from the live plugin connection and import receipt.
-              </p>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <ol className="space-y-2 text-sm" aria-label="Delivery checklist">
+              {[
+                [
+                  "Plugin connected",
+                  studio?.status === "connected" ||
+                    studio?.status === "syncing",
+                ],
+                [
+                  "Snapshot synced",
+                  typeof studioSync?.lastSyncTimestamp === "number" &&
+                    (studioSync?.pendingChanges ?? 0) === 0,
+                ],
+                [
+                  "Verified in Studio",
+                  studio?.verificationStatus === "verified" &&
+                    !studioVerificationIsStale,
+                ],
+              ].map(([label, ok], index) => (
+                <li
+                  key={String(label)}
+                  className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2"
+                >
+                  <span
+                    className={cn(
+                      "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold",
+                      ok
+                        ? "bg-success/20 text-success"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {ok ? "✓" : index + 1}
+                  </span>
+                  <span className={ok ? "" : "text-muted-foreground"}>
+                    {label}
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            <details className="group rounded-lg border border-border/60 bg-background/30">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
+                Sync contract details
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              </summary>
+              <dl className="grid gap-3 p-3 text-sm sm:grid-cols-2">
                 <DataField
                   fieldKey="contractSync"
                   label="Contract sync"
@@ -492,7 +570,7 @@ export function WorkspaceStageCanvas({
                   value={String(studioSync?.conflictCount ?? 0)}
                 />
               </dl>
-            </Card>
+            </details>
 
             <div className="flex flex-wrap gap-2">
               <Button
@@ -506,33 +584,39 @@ export function WorkspaceStageCanvas({
                 disabled={busy === "studio" || !canSyncWorkspaceStudio(studio)}
                 onClick={onSyncStudio}
               >
-                Sync to Studio
+                Sync Latest Build to Roblox Studio
               </Button>
             </div>
           </Card>
         </div>
 
-        <Card className="space-y-4 border-border/60 bg-card/50 p-5">
-          <div>
-            <h2 className="font-semibold">Repair</h2>
-            <p className="text-xs text-muted-foreground">
-              Run artifact-applying repair against the latest generation
-              execution, redeliver the result to Studio, or roll back to a prior
-              execution.
-            </p>
+        <details className="group rounded-xl border border-border/60 bg-card/50 p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+            Auto-Repair &amp; Rollback
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 space-y-4">
+            <div>
+              <h2 className="sr-only">Repair</h2>
+              <p className="text-xs text-muted-foreground">
+                Run artifact-applying repair against the latest generation
+                execution, redeliver the result to Studio, or roll back to a
+                prior execution.
+              </p>
+            </div>
+            <WorkspaceRepairPanel
+              project={project}
+              latestExecutionId={workspace?.latestExecution?.id}
+              studio={studio}
+            />
           </div>
-          <WorkspaceRepairPanel
-            project={project}
-            latestExecutionId={workspace?.latestExecution?.id}
-            studio={studio}
-          />
-        </Card>
+        </details>
 
         <ToolSection
           title="Version checkpoints"
           description="Persist and inspect named backend snapshots before Studio delivery or release promotion."
         >
-          <WorkspaceModules project={project} stage="integrate" />
+          <WorkspaceModules project={project} stage="export" />
         </ToolSection>
       </StageSection>
     );

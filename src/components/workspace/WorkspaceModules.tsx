@@ -33,6 +33,7 @@ import {
   ModuleResultStatus,
   WorkspaceModuleResult,
 } from "@/components/workspace/WorkspaceModuleResult";
+import { QualityScorecard } from "@/components/workspace/QualityScorecard";
 import {
   getWorkspaceModuleKeys,
   WORKSPACE_MODULE_KEYS,
@@ -44,6 +45,15 @@ import { toast } from "sonner";
 import { AutonomousSessionPanel } from "@/components/workspace/AutonomousSessionPanel";
 
 export type { WorkspaceModuleStage } from "@/components/workspace/workspaceLogic";
+
+// UI stage type and mapping function
+import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
+
+// Map UI stage names to workspace module stages for backend compatibility
+// Since STAGE_MODULES now uses UI stage names, we just pass through
+function mapUIStageToModuleStage(stage?: WorkspaceStage): WorkspaceStage | undefined {
+  return stage;
+}
 
 type ModuleState = {
   loading: boolean;
@@ -75,12 +85,13 @@ export function WorkspaceModules({
   stage,
 }: {
   project: Project;
-  stage?: WorkspaceModuleStage;
+  stage?: WorkspaceStage;
 }) {
   const [states, setStates] = useState(EMPTY_STATE);
+  const moduleStage = mapUIStageToModuleStage(stage);
   const visibleModules = useMemo(
-    () => new Set(getWorkspaceModuleKeys(stage)),
-    [stage],
+    () => new Set(getWorkspaceModuleKeys(moduleStage)),
+    [moduleStage],
   );
   const scope = useRef(
     createWorkspaceModuleScope(WORKSPACE_MODULE_KEYS, project.id),
@@ -650,6 +661,7 @@ export function WorkspaceModules({
             actions={tool.actions}
             content={tool.content}
             wide={tool.wide}
+            stage={stage}
           />
         ))}
     </div>
@@ -664,6 +676,7 @@ function ModuleCard({
   actions,
   content,
   wide = false,
+  stage,
 }: {
   icon: ReactNode;
   title: string;
@@ -672,7 +685,13 @@ function ModuleCard({
   actions: ReactNode;
   content?: ReactNode;
   wide?: boolean;
+  stage?: WorkspaceStage;
 }) {
+  // In validate stage, quality module uses QualityScorecard for better visualization
+  const isQualityModule = title === "Playtest & Evaluation";
+  const moduleStage = mapUIStageToModuleStage(stage);
+  const useQualityScorecard = isQualityModule && moduleStage === "validate";
+
   return (
     <Card
       className={`space-y-4 border-border/60 bg-card/50 p-5 ${wide ? "lg:col-span-2" : ""}`}
@@ -690,7 +709,7 @@ function ModuleCard({
         <ModuleResultStatus
           loading={state.loading}
           error={state.error}
-          hasData={state.data !== undefined}
+          hasData={state.data !== undefined && !useQualityScorecard}
         />
       </div>
       {state.error && (
@@ -698,7 +717,22 @@ function ModuleCard({
           {state.error}
         </p>
       )}
-      {state.data !== undefined && <WorkspaceModuleResult data={state.data} />}
+      {state.data !== undefined &&
+        useQualityScorecard &&
+        typeof state.data === "object" &&
+        state.data !== null && (
+          <QualityScorecard quality={state.data as {
+            score?: number;
+            economyHealth?: number;
+            economyIssues?: string[];
+            securitySafe?: boolean;
+            securityIssues?: string[];
+            securityScore?: number;
+          }} />
+        )}
+      {state.data !== undefined &&
+        !useQualityScorecard &&
+        <WorkspaceModuleResult data={state.data} />}
       {content}
       <div className="flex flex-wrap gap-2">{actions}</div>
     </Card>

@@ -1,18 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   FolderKanban,
   Rocket,
   Bot,
   Activity,
   PlusCircle,
-  ArrowRight,
-  TrendingUp,
+  Sparkles,
   type LucideIcon,
 } from "lucide-react";
+import { Textarea } from "@/components/ui/textarea";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
-import { StudioCapabilities } from "@/components/StudioCapabilities";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -20,6 +19,7 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { useAuth } from "@/contexts/AuthContext";
 import { formatRelativeTime } from "@/utils/format";
 import { toast } from "sonner";
+import { cn } from "@/lib/utils";
 import { backendApi } from "@/services/backendApi";
 
 export const Route = createFileRoute("/dashboard")({
@@ -27,32 +27,24 @@ export const Route = createFileRoute("/dashboard")({
   component: DashboardPage,
 });
 
-function StatCard({
+const GENRE_PRESETS = ["Simulator", "Obby", "Tycoon", "RPG"] as const;
+type GenrePreset = (typeof GENRE_PRESETS)[number];
+
+function StatItem({
   icon: Icon,
   label,
   value,
-  trend,
 }: {
   icon: LucideIcon;
   label: string;
   value: string;
-  trend?: string;
 }) {
   return (
-    <Card className="border-border/60 bg-card/50 p-5">
-      <div className="flex items-center justify-between">
-        <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
-          <Icon className="h-5 w-5" />
-        </div>
-        {trend && (
-          <span className="flex items-center gap-1 text-xs font-medium text-success">
-            <TrendingUp className="h-3.5 w-3.5" /> {trend}
-          </span>
-        )}
-      </div>
-      <p className="mt-4 font-display text-2xl font-bold">{value}</p>
-      <p className="text-sm text-muted-foreground">{label}</p>
-    </Card>
+    <div className="flex items-center gap-3 px-5 py-3">
+      <Icon className="h-4 w-4 text-primary" />
+      <span className="font-display text-lg font-bold">{value}</span>
+      <span className="text-sm text-muted-foreground">{label}</span>
+    </div>
   );
 }
 
@@ -60,6 +52,16 @@ function DashboardPage() {
   const { projects, duplicateProject, deleteProject } = useProjects();
   const { user } = useAuth();
   const [agentCount, setAgentCount] = useState(0);
+  const [prompt, setPrompt] = useState("");
+  const [genre, setGenre] = useState<GenrePreset>("Simulator");
+  const navigate = useNavigate();
+
+  const startFromPrompt = () => {
+    void navigate({
+      to: "/projects/new",
+      search: { prompt: prompt.trim() || undefined, genre },
+    });
+  };
 
   useEffect(() => {
     backendApi.workspace
@@ -82,6 +84,7 @@ function DashboardPage() {
         .slice(0, 8)
         .map((project) => ({
           id: project.id,
+          status: project.status,
           title: `${project.name} · ${project.status}`,
           description:
             project.status === "generating"
@@ -109,76 +112,62 @@ function DashboardPage() {
         }
       />
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-        <StatCard
+      <Card className="flex flex-wrap divide-x divide-border/60 border-border/60 bg-card/50 p-0">
+        <StatItem
           icon={FolderKanban}
-          label="Total projects"
+          label="Projects"
           value={String(projects.length)}
         />
-        <StatCard
-          icon={Bot}
-          label="Generating now"
-          value={String(generating)}
-        />
-        <StatCard
-          icon={Rocket}
-          label="Exported games"
-          value={String(exported)}
-        />
-        <StatCard
-          icon={Activity}
-          label="Registered agents"
-          value={String(agentCount)}
-        />
-      </div>
+        <StatItem icon={Bot} label="Generating" value={String(generating)} />
+        <StatItem icon={Rocket} label="Exported" value={String(exported)} />
+        <StatItem icon={Activity} label="Agents" value={String(agentCount)} />
+      </Card>
 
-      {/* Studio capabilities */}
-      <div className="mt-8">
-        <div className="mb-4 flex items-end justify-between">
-          <h2 className="font-display text-lg font-semibold">
-            Studio capabilities
+      {/* Quick Start prompt box */}
+      <Card className="mt-6 border-primary/30 bg-gradient-to-br from-primary/10 via-card/60 to-card/40 p-6 shadow-glow">
+        <div className="mb-3 flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-primary" />
+          <h2 className="font-display text-base font-semibold">
+            What do you want to build?
           </h2>
-          <span className="text-xs text-muted-foreground">Powered by AI</span>
         </div>
-        <StudioCapabilities />
-      </div>
-
-      {/* Quick actions */}
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        {[
-          {
-            title: "New project",
-            desc: "Describe a game idea",
-            to: "/projects/new",
-            icon: PlusCircle,
-          },
-          {
-            title: "Browse projects",
-            desc: "Manage your games",
-            to: "/projects",
-            icon: FolderKanban,
-          },
-          {
-            title: "AI Agents",
-            desc: "See the pipeline",
-            to: "/agents",
-            icon: Bot,
-          },
-        ].map((a) => (
-          <Link key={a.to} to={a.to}>
-            <Card className="group flex items-center gap-4 border-border/60 bg-card/50 p-4 transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-glow">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <a.icon className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="font-medium">{a.title}</p>
-                <p className="text-xs text-muted-foreground">{a.desc}</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
-            </Card>
-          </Link>
-        ))}
-      </div>
+        <Textarea
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && (e.metaKey || e.ctrlKey))
+              startFromPrompt();
+          }}
+          rows={3}
+          placeholder="e.g. A mining simulator with pets, rebirths and a shop…"
+          className="resize-none rounded-xl border-border/60 bg-background/60"
+        />
+        <div className="mt-3 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap gap-2">
+            {GENRE_PRESETS.map((g) => (
+              <button
+                key={g}
+                type="button"
+                onClick={() => setGenre(g)}
+                aria-pressed={genre === g}
+                className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                  genre === g
+                    ? "border-primary bg-primary/15 text-primary"
+                    : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                }`}
+              >
+                {g}
+              </button>
+            ))}
+          </div>
+          <Button
+            onClick={startFromPrompt}
+            className="bg-gradient-primary text-primary-foreground shadow-glow"
+          >
+            <Sparkles className="mr-1 h-4 w-4" /> Create game
+          </Button>
+        </div>
+      </Card>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         {/* Recent projects */}
@@ -231,28 +220,36 @@ function DashboardPage() {
           <h2 className="mb-4 font-display text-lg font-semibold">
             Recent activity
           </h2>
-          <Card className="border-border/60 bg-card/50 p-2">
-            <ul className="divide-y divide-border/60">
+          <Card className="border-border/60 bg-card/50 p-4">
+            <ol className="relative space-y-5 border-l border-border/60 pl-5">
               {activity.map((a) => (
-                <li key={a.id} className="flex gap-3 p-3">
-                  <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
-                  <div className="min-w-0">
-                    <p className="text-sm font-medium">{a.title}</p>
-                    <p className="truncate text-xs text-muted-foreground">
-                      {a.description}
-                    </p>
-                    <p className="mt-0.5 text-xs text-muted-foreground/70">
-                      {formatRelativeTime(a.timestamp)}
-                    </p>
-                  </div>
+                <li key={a.id} className="relative">
+                  <span
+                    aria-hidden
+                    className={cn(
+                      "absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-card",
+                      a.status === "generating"
+                        ? "animate-pulse bg-primary"
+                        : a.status === "exported" || a.status === "ready"
+                          ? "bg-success"
+                          : "bg-muted-foreground/50",
+                    )}
+                  />
+                  <p className="text-sm font-medium">{a.title}</p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {a.description}
+                  </p>
+                  <p className="mt-0.5 text-xs text-muted-foreground/70">
+                    {formatRelativeTime(a.timestamp)}
+                  </p>
                 </li>
               ))}
               {activity.length === 0 && (
-                <li className="p-5 text-center text-sm text-muted-foreground">
+                <li className="-ml-5 p-2 text-center text-sm text-muted-foreground">
                   Project activity will appear after your first change.
                 </li>
               )}
-            </ul>
+            </ol>
           </Card>
         </div>
       </div>

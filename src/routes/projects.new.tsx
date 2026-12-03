@@ -8,13 +8,6 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { useProjects } from "@/contexts/ProjectsContext";
 import {
   GAME_TYPES,
@@ -28,8 +21,23 @@ import type { Difficulty, GameGenre } from "@/types";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { backendApi } from "@/services/backendApi";
 
+const GAME_GENRE_OPTIONS = ["Simulator", "Tycoon", "Obby", "RPG"] as const;
+
 export const Route = createFileRoute("/projects/new")({
   head: () => ({ meta: [{ title: "New Project — Roblox AI Studio" }] }),
+  validateSearch: (
+    search: Record<string, unknown>,
+  ): { prompt?: string; genre?: GameGenre } => {
+    const result: { prompt?: string; genre?: GameGenre } = {};
+    if (typeof search.prompt === "string") result.prompt = search.prompt;
+    if (
+      typeof search.genre === "string" &&
+      (GAME_GENRE_OPTIONS as readonly string[]).includes(search.genre)
+    ) {
+      result.genre = search.genre as GameGenre;
+    }
+    return result;
+  },
   component: NewProjectPage,
 });
 
@@ -37,11 +45,12 @@ function NewProjectPage() {
   const { createProject } = useProjects();
   const { setRun } = useWorkspace();
   const navigate = useNavigate();
+  const search = Route.useSearch();
 
   const [name, setName] = useState("");
   const [gameType, setGameType] = useState<string>(GAME_TYPES[0]);
-  const [description, setDescription] = useState("");
-  const [genre, setGenre] = useState<GameGenre>("Simulator");
+  const [description, setDescription] = useState(search.prompt ?? "");
+  const [genre, setGenre] = useState<GameGenre>(search.genre ?? "Simulator");
   const [difficulty, setDifficulty] = useState<Difficulty>("Medium");
   const [players, setPlayers] = useState<string>(PLAYER_COUNTS[2]);
   const [audience, setAudience] = useState<string>(TARGET_AUDIENCES[3]);
@@ -113,11 +122,26 @@ function NewProjectPage() {
         description="Describe your game and the AI pipeline will take it from here."
       />
 
-      <div className="grid gap-6 lg:grid-cols-3">
-        <form onSubmit={onSubmit} className="lg:col-span-2">
+      <div className="grid gap-6 lg:grid-cols-[1fr_350px]">
+        <form onSubmit={onSubmit}>
           <Card className="space-y-5 border-border/60 bg-card/50 p-6">
             <div className="space-y-1.5">
-              <Label htmlFor="name">Project name</Label>
+              <Label htmlFor="prompt">What would you like to build?</Label>
+              <Textarea
+                id="prompt"
+                rows={4}
+                placeholder="e.g. A mining simulator game with pets, upgrades, and a rebirth system..."
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                className="resize-none"
+              />
+              <p className="text-xs text-muted-foreground">
+                The more detail you give, the better the AI can build your game.
+              </p>
+            </div>
+
+            <div className="space-y-1.5">
+              <Label>Project name</Label>
               <Input
                 id="name"
                 placeholder="e.g. Mining Simulator"
@@ -126,106 +150,85 @@ function NewProjectPage() {
               />
             </div>
 
+            <div className="space-y-1.5">
+              <Label>Genre</Label>
+              <div className="flex flex-wrap gap-2">
+                {GAME_GENRE_OPTIONS.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    className={`px-3 py-1 rounded-full text-sm font-medium transition-all ${
+                      genre === g
+                        ? "bg-primary/10 text-primary ring-2 ring-primary/20"
+                        : "bg-accent text-muted-foreground hover:bg-accent/80"
+                    }`}
+                    onClick={() => setGenre(g)}
+                  >
+                    {g}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Game type</Label>
-                <Select value={gameType} onValueChange={setGameType}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GAME_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Genre</Label>
-                <Select
-                  value={genre}
-                  onValueChange={(v) => setGenre(v as GameGenre)}
+                <select
+                  value={gameType}
+                  onChange={(e) => setGameType(e.target.value)}
+                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GENRES.map((g) => (
-                      <SelectItem key={g} value={g}>
-                        {g}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {GAME_TYPES.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
               </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="description">Description</Label>
-              <Textarea
-                id="description"
-                rows={5}
-                placeholder="Create a Roblox Mining Simulator with pets and rebirths…"
-                value={description}
-                onChange={(e) => setDescription(e.target.value)}
-                className="resize-none"
-              />
-              <p className="text-xs text-muted-foreground">
-                The more detail you give, the better the agents can build your
-                game.
-              </p>
-            </div>
-
-            <div className="grid gap-5 sm:grid-cols-3">
               <div className="space-y-1.5">
                 <Label>Difficulty</Label>
-                <Select
+                <select
                   value={difficulty}
-                  onValueChange={(v) => setDifficulty(v as Difficulty)}
+                  onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
                 >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIFFICULTIES.map((d) => (
-                      <SelectItem key={d} value={d}>
-                        {d}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                  {DIFFICULTIES.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
               </div>
+            </div>
+
+            <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
                 <Label>Players</Label>
-                <Select value={players} onValueChange={setPlayers}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PLAYER_COUNTS.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <select
+                  value={players}
+                  onChange={(e) => setPlayers(e.target.value)}
+                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
+                >
+                  {PLAYER_COUNTS.map((p) => (
+                    <option key={p} value={p}>
+                      {p}
+                    </option>
+                  ))}
+                </select>
               </div>
               <div className="space-y-1.5">
                 <Label>Target audience</Label>
-                <Select value={audience} onValueChange={setAudience}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TARGET_AUDIENCES.map((a) => (
-                      <SelectItem key={a} value={a}>
-                        {a}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                <select
+                  value={audience}
+                  onChange={(e) => setAudience(e.target.value)}
+                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
+                >
+                  {TARGET_AUDIENCES.map((a) => (
+                    <option key={a} value={a}>
+                      {a}
+                    </option>
+                  ))}
+                </select>
               </div>
             </div>
 
@@ -253,7 +256,7 @@ function NewProjectPage() {
             <ul className="mt-4 space-y-3 text-sm text-muted-foreground">
               <li>1. Your prompt is sent to the Planner agent.</li>
               <li>2. Designer, Builder and Lua agents collaborate.</li>
-              <li>3. QA &amp; Security validate the result.</li>
+              <li>3. QA & Security validate the result.</li>
               <li>4. Export your finished Roblox project.</li>
             </ul>
             <div className="mt-5 rounded-xl border border-cyan/30 bg-cyan/10 p-3 text-xs text-cyan">

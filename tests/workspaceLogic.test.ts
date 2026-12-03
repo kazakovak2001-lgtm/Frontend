@@ -61,13 +61,13 @@ test("next action follows the durable workflow gates", () => {
   assert.equal(
     getWorkspaceNextAction(context({ hasCompletedExecution: false }), "define")
       .stage,
-    "generate",
+    "build",
   );
   assert.equal(getWorkspaceNextAction(context(), "define").stage, "validate");
   assert.equal(
     getWorkspaceNextAction(context({ studioConnected: false }), "validate")
       .stage,
-    "integrate",
+    "export",
   );
   assert.deepEqual(
     getWorkspaceNextAction(
@@ -78,7 +78,7 @@ test("next action follows the durable workflow gates", () => {
       "validate",
     ),
     {
-      stage: "integrate",
+      stage: "export",
       title: "Complete Studio verification",
       description:
         "Sync the generated package and wait for exact artifact receipts.",

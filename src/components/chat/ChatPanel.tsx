@@ -12,7 +12,14 @@ import {
   deriveConversationState,
 } from "./chatProjectCoordination";
 
-export function ChatPanel({ project }: { project: Project }) {
+export function ChatPanel({
+  project,
+  className,
+}: {
+  project: Project;
+  /** Overrides the default 60vh height, e.g. when mounted inside a drawer. */
+  className?: string;
+}) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string>();
   const [loadingHistory, setLoadingHistory] = useState(true);
@@ -157,7 +164,12 @@ export function ChatPanel({ project }: { project: Project }) {
   };
 
   return (
-    <div className="flex h-[60vh] flex-col rounded-2xl border border-border/60 bg-card/40">
+    <div
+      className={cn(
+        "flex h-[60vh] flex-col rounded-2xl border border-border/60 bg-card/40",
+        className,
+      )}
+    >
       <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
         <p className="text-xs text-muted-foreground">
           {loadingHistory ? "Loading conversation…" : "Project conversation"}

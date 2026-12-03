@@ -9,6 +9,8 @@ export interface RealtimeAgent {
   status: "idle" | "running" | "completed" | "queued" | "error" | "unknown";
   /** `undefined` when the backend did not report a progress value - never defaulted to 0. */
   progress?: number;
+  /** Icon name from backend (matches AGENT_ICONS keys), fallback to "Bot" */
+  icon: string;
 }
 
 const KNOWN_AGENT_STATUSES = new Set<RealtimeAgent["status"]>([
@@ -52,5 +54,6 @@ export function mapAgent(raw: JsonRecord, index: number): RealtimeAgent {
     ),
     status: normalizeAgentStatus(raw.status),
     progress: normalizeAgentProgress(raw.progress),
+    icon: String(raw.icon ?? raw.type ?? id),
   };
 }

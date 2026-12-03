@@ -1,6 +1,22 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Bot, Activity, CheckCircle2, Clock, RefreshCw } from "lucide-react";
+import {
+  Bot,
+  Activity,
+  CheckCircle2,
+  Clock,
+  RefreshCw,
+  ChevronRight,
+  Target,
+  TrendingUp,
+  Boxes,
+  BookOpen,
+  Code2,
+  Gauge,
+  Shield,
+  CheckCircle,
+  type LucideIcon,
+} from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -8,11 +24,196 @@ import { AgentCard } from "@/components/agents/AgentCard";
 import { Button } from "@/components/ui/button";
 import { backendApi, type RealtimeAgent } from "@/services/backendApi";
 import { toast } from "sonner";
+import { AGENT_BLUEPRINT } from "@/constants";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/agents")({
   head: () => ({ meta: [{ title: "AI Agents — Roblox AI Studio" }] }),
   component: AgentsPage,
 });
+
+interface PipelineStage {
+  id: string;
+  label: string;
+  role: string;
+  icon: LucideIcon;
+  iconName: string;
+}
+
+const PIPELINE_STAGES: PipelineStage[] = [
+  {
+    id: "planner",
+    label: "Creative Director",
+    role: "Game Architect",
+    icon: Target,
+    iconName: "Target",
+  },
+  {
+    id: "designer",
+    label: "Economy Designer",
+    role: "Systems & Economy",
+    icon: TrendingUp,
+    iconName: "TrendingUp",
+  },
+  {
+    id: "builder",
+    label: "Game World Designer",
+    role: "World Builder",
+    icon: Boxes,
+    iconName: "Boxes",
+  },
+  {
+    id: "narrative",
+    label: "Narrative Designer",
+    role: "Story & Quests",
+    icon: BookOpen,
+    iconName: "BookOpen",
+  },
+  {
+    id: "lua",
+    label: "Luau Architect",
+    role: "Scripting Engine",
+    icon: Code2,
+    iconName: "Code2",
+  },
+  {
+    id: "performance",
+    label: "Performance Engineer",
+    role: "Optimization",
+    icon: Gauge,
+    iconName: "Gauge",
+  },
+  {
+    id: "security",
+    label: "Security Engineer",
+    role: "Anti-Exploit",
+    icon: Shield,
+    iconName: "Shield",
+  },
+  {
+    id: "qa",
+    label: "QA & Playtester",
+    role: "Quality Assurance",
+    icon: CheckCircle,
+    iconName: "CheckCircle",
+  },
+];
+
+function PipelineDiagram({ agents }: { agents: RealtimeAgent[] }) {
+  const agentMap = new Map<string, RealtimeAgent>(agents.map((a) => [a.id, a]));
+
+  return (
+    <Card className="border-border/60 bg-card/50 p-6">
+      <div className="mb-4">
+        <h3 className="font-semibold">Pipeline Flow</h3>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Agents execute in sequence; each stage feeds the next.
+        </p>
+      </div>
+
+      <div className="overflow-x-auto">
+        <div className="flex items-center gap-2 min-w-max px-2 py-4">
+          {PIPELINE_STAGES.map((stage, index) => {
+            const agent = agentMap.get(stage.id);
+            const status = agent?.status ?? "unknown";
+            const progress = agent?.progress;
+
+            const statusConfig =
+              status === "completed"
+                ? {
+                    bg: "bg-success/10",
+                    border: "border-success/40",
+                    text: "text-success",
+                    iconColor: "text-success",
+                  }
+                : status === "running"
+                  ? {
+                      bg: "bg-primary/10",
+                      border: "border-primary/40",
+                      text: "text-primary",
+                      iconColor: "text-primary",
+                    }
+                  : status === "queued"
+                    ? {
+                        bg: "bg-cyan/10",
+                        border: "border-cyan/40",
+                        text: "text-cyan",
+                        iconColor: "text-cyan",
+                      }
+                    : status === "error"
+                      ? {
+                          bg: "bg-destructive/10",
+                          border: "border-destructive/40",
+                          text: "text-destructive",
+                          iconColor: "text-destructive",
+                        }
+                      : {
+                          bg: "bg-muted/10",
+                          border: "border-border/40",
+                          text: "text-muted-foreground",
+                          iconColor: "text-muted-foreground",
+                        };
+
+            const Icon = stage.icon;
+
+            return (
+              <div
+                key={stage.id}
+                className="flex flex-col items-center gap-2 shrink-0"
+              >
+                <div
+                  className={cn(
+                    "flex h-14 w-14 items-center justify-center rounded-xl border-2 transition-all",
+                    statusConfig.bg,
+                    statusConfig.border,
+                  )}
+                >
+                  <Icon className={cn("h-6 w-6", statusConfig.iconColor)} />
+                </div>
+
+                <div className="text-center min-w-[100px] max-w-[120px]">
+                  <p
+                    className={cn(
+                      "font-medium text-sm truncate",
+                      statusConfig.text,
+                    )}
+                  >
+                    {stage.label}
+                  </p>
+                  <p className="text-xs text-muted-foreground truncate">
+                    {stage.role}
+                  </p>
+                  {progress !== undefined && (
+                    <div className="mt-1.5 h-1.5 rounded-full bg-muted relative overflow-hidden">
+                      <div
+                        className={cn(
+                          "h-full rounded-full transition-all",
+                          statusConfig.bg.replace("/10", ""),
+                        )}
+                        style={{
+                          width: `${Math.min(100, Math.max(0, progress))}%`,
+                        }}
+                      />
+                    </div>
+                  )}
+                  {progress === undefined && status !== "unknown" && (
+                    <span className="mt-1.5 inline-block px-1.5 py-0.5 text-[10px] font-medium rounded bg-muted text-muted-foreground">
+                      {status}
+                    </span>
+                  )}
+                </div>
+
+                {index < PIPELINE_STAGES.length - 1 && (
+                  <ChevronRight className="h-5 w-5 text-muted-foreground/40 shrink-0 mx-1" />
+                )}
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </Card>
+  );
+}
 
 function AgentsPage() {
   const [agents, setAgents] = useState<RealtimeAgent[]>([]);
@@ -50,7 +251,7 @@ function AgentsPage() {
     },
     { label: "Running", value: running, icon: Activity, color: "text-cyan" },
     {
-      label: "Queued",
+      label: "Queued / Idle",
       value: queued,
       icon: Clock,
       color: "text-muted-foreground",
@@ -61,7 +262,7 @@ function AgentsPage() {
     <AppLayout>
       <PageHeader
         title="AI Agents"
-        description="Agents registered by the live Roblox AI Studio backend."
+        description="Pipeline agents registered by the live Roblox AI Studio backend."
         actions={
           <Button
             variant="outline"
@@ -73,6 +274,7 @@ function AgentsPage() {
         }
       />
 
+      {/* Stats Strip */}
       <div className="mb-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
         {stats.map((s) => (
           <Card key={s.label} className="border-border/60 bg-card/50 p-4">
@@ -85,10 +287,26 @@ function AgentsPage() {
         ))}
       </div>
 
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-        {agents.map((agent) => (
-          <AgentCard key={agent.id} agent={{ ...agent, icon: "Bot" }} />
-        ))}
+      {/* Pipeline Diagram */}
+      <PipelineDiagram agents={agents} />
+
+      {/* Agent Detail Cards */}
+      <div className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        {PIPELINE_STAGES.map((stage) => {
+          const agent = agents.find((a) => a.id === stage.id);
+          const displayAgent = agent ?? {
+            id: stage.id,
+            name: stage.label,
+            role: stage.role,
+            description:
+              AGENT_BLUEPRINT.find((b) => b.id === stage.id)?.description ?? "",
+            status: "unknown" as const,
+            progress: undefined,
+            icon: stage.iconName,
+          };
+
+          return <AgentCard key={stage.id} agent={displayAgent} />;
+        })}
       </div>
 
       <div className="mt-6 rounded-xl border border-cyan/30 bg-cyan/10 p-4 text-sm text-cyan">

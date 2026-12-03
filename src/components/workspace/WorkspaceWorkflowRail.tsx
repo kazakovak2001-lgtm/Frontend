@@ -1,19 +1,43 @@
 import type { ComponentType } from "react";
-import { Activity, Blocks, FileCheck2, PlugZap, Settings2 } from "lucide-react";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
+import {
+  Activity,
+  Blocks,
+  Download,
+  FileCheck2,
+  Settings2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 
+// UI Stage mapping: backend stages map to UI stages
+// - "generate" (backend) -> "build" (UI)
+// - "integrate" (backend) -> "export" (UI)
+// - "operate" (backend) -> "operate" (UI, unchanged)
 export const WORKSPACE_STAGES = [
   "define",
-  "generate",
+  "build",
   "validate",
-  "integrate",
+  "export",
   "operate",
 ] as const;
 
 export type WorkspaceStage = (typeof WORKSPACE_STAGES)[number];
 export type WorkspaceStageStatus = "ready" | "active" | "blocked" | "idle";
+
+// Backend stage mapping for compatibility
+export function mapBackendStageToUI(stage: string): WorkspaceStage {
+  if (stage === "generate") return "build";
+  if (stage === "integrate") return "export";
+  if (
+    stage === "define" ||
+    stage === "build" ||
+    stage === "validate" ||
+    stage === "export" ||
+    stage === "operate"
+  ) {
+    return stage as WorkspaceStage;
+  }
+  return "define";
+}
 
 interface StageDefinition {
   id: WorkspaceStage;
@@ -30,8 +54,8 @@ const STAGES: StageDefinition[] = [
     icon: Blocks,
   },
   {
-    id: "generate",
-    label: "Generate",
+    id: "build",
+    label: "Build",
     description: "Execution, agents and live progress",
     icon: Activity,
   },
@@ -42,10 +66,10 @@ const STAGES: StageDefinition[] = [
     icon: FileCheck2,
   },
   {
-    id: "integrate",
-    label: "Integrate",
+    id: "export",
+    label: "Export",
     description: "Manifest, package and Roblox Studio",
-    icon: PlugZap,
+    icon: Download,
   },
   {
     id: "operate",
@@ -69,80 +93,63 @@ export function WorkspaceWorkflowRail({
   onStageChange: (stage: WorkspaceStage) => void;
 }) {
   return (
-    <nav aria-label="Project workflow" className="mb-6 min-w-0">
-      <div className="grid min-w-0 gap-2 md:grid-cols-5">
+    <nav aria-label="Project workflow" className="min-w-0 overflow-x-auto">
+      <ol className="flex min-w-max items-center gap-1">
         {STAGES.map((stage, index) => {
           const Icon = stage.icon;
           const status = statuses[stage.id] ?? "idle";
           const selected = activeStage === stage.id;
 
           return (
-            <Button
-              key={stage.id}
-              type="button"
-              variant="ghost"
-              aria-current={selected ? "step" : undefined}
-              onClick={() => onStageChange(stage.id)}
-              className={cn(
-                "h-auto min-h-24 min-w-0 justify-start overflow-hidden whitespace-normal rounded-xl border p-3 text-left md:min-h-20 xl:min-h-24",
-                selected
-                  ? "border-primary/50 bg-primary/10 shadow-sm"
-                  : "border-border/60 bg-card/40 hover:bg-card/70",
-              )}
-            >
-              <span className="flex min-w-0 w-full items-start gap-2.5">
+            <li key={stage.id} className="flex items-center gap-1">
+              {index > 0 && (
                 <span
+                  aria-hidden
                   className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border",
-                    selected
-                      ? "border-primary/40 bg-primary/15 text-primary"
-                      : "border-border/60 bg-background/60 text-muted-foreground",
+                    "h-px w-4 sm:w-6",
+                    status === "blocked" ? "bg-border/40" : "bg-primary/40",
                   )}
-                >
-                  <Icon className="h-4 w-4" />
+                />
+              )}
+              <button
+                type="button"
+                title={stage.description}
+                aria-current={selected ? "step" : undefined}
+                onClick={() => onStageChange(stage.id)}
+                className={cn(
+                  "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                  selected
+                    ? "border-primary/50 bg-primary/15 text-primary"
+                    : "border-border/60 text-muted-foreground hover:border-primary/30 hover:text-foreground",
+                  status === "blocked" && !selected && "opacity-60",
+                )}
+              >
+                <Icon className="h-3.5 w-3.5" />
+                <span className="font-medium">
+                  {index + 1}. {stage.label}
                 </span>
-                <span className="min-w-0 flex-1 overflow-hidden">
-                  <span className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
-                    <span className="min-w-0 font-medium">
-                      {index + 1}. {stage.label}
-                    </span>
-                    <StageStatusBadge status={status} />
-                  </span>
-                  <span className="mt-1 block whitespace-normal break-words text-xs font-normal leading-relaxed text-muted-foreground md:hidden xl:block">
-                    {stage.description}
-                  </span>
-                </span>
-              </span>
-            </Button>
+                <StageDot status={status} />
+              </button>
+            </li>
           );
         })}
-      </div>
+      </ol>
     </nav>
   );
 }
 
-function StageStatusBadge({ status }: { status: WorkspaceStageStatus }) {
-  const label =
-    status === "active"
-      ? "Active"
-      : status === "ready"
-        ? "Ready"
-        : status === "blocked"
-          ? "Blocked"
-          : "Idle";
-
+function StageDot({ status }: { status: WorkspaceStageStatus }) {
   return (
-    <Badge
-      variant="outline"
+    <span
+      role="img"
+      aria-label={status}
       className={cn(
-        "h-5 shrink-0 px-1.5 text-[10px] font-medium",
-        status === "active" && "border-primary/40 text-primary",
-        status === "ready" && "border-success/40 text-success",
-        status === "blocked" && "border-warning/40 text-warning",
-        status === "idle" && "border-border/60 text-muted-foreground",
+        "h-1.5 w-1.5 rounded-full",
+        status === "active" && "bg-primary",
+        status === "ready" && "bg-success",
+        status === "blocked" && "bg-warning",
+        status === "idle" && "bg-muted-foreground/40",
       )}
-    >
-      {label}
-    </Badge>
+    />
   );
 }

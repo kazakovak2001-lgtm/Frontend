@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
+import { AuthModeTabs, PasswordInput } from "@/components/auth/AuthParts";
 
 export const Route = createFileRoute("/login")({
   head: () => ({ meta: [{ title: "Log in — Roblox AI Studio" }] }),
@@ -43,6 +44,7 @@ function LoginPage() {
       title="Welcome back"
       subtitle="Log in to continue building your games."
     >
+      <AuthModeTabs active="login" />
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
@@ -64,9 +66,8 @@ function LoginPage() {
               Forgot password?
             </Link>
           </div>
-          <Input
+          <PasswordInput
             id="password"
-            type="password"
             placeholder="••••••••"
             value={password}
             onChange={(e) => setPassword(e.target.value)}

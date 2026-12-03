@@ -1,6 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Folder, Play, Radio } from "lucide-react";
+import {
+  ArrowLeft,
+  Folder,
+  Gamepad2,
+  Play,
+  Radio,
+  MessageSquare,
+} from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -17,6 +24,7 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoader } from "@/components/PageLoader";
 import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
+import { ChatPanel } from "@/components/chat/ChatPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
 import { WorkspaceStageCanvas } from "@/components/workspace/WorkspaceStageCanvas";
 import {
@@ -25,6 +33,17 @@ import {
   type WorkspaceStage,
   type WorkspaceStageStatus,
 } from "@/components/workspace/WorkspaceWorkflowRail";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useProjectRealtime } from "@/hooks/useProjectRealtime";
@@ -68,6 +87,18 @@ function ProjectWorkspacePage() {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState<string>();
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // The grid renders the pinned chat column only from `lg` up. Tracking the
+  // same breakpoint in JS lets exactly one ChatPanel instance exist at a
+  // time (grid column or drawer), so conversation state never forks between
+  // two mounted instances and a breakpoint switch remounts the panel, which
+  // reloads history from the backend.
+  const [isDesktopViewport, setIsDesktopViewport] = useState(
+    () =>
+      typeof window === "undefined" ||
+      window.matchMedia("(min-width: 1024px)").matches,
+  );
   const pendingStartRef = useRef<string | undefined>(undefined);
   const activeRun = runs[projectId];
   const history = useMemo(
@@ -99,6 +130,25 @@ function ProjectWorkspacePage() {
     const timer = window.setTimeout(() => setRealtimeWaitElapsed(true), 1_500);
     return () => window.clearTimeout(timer);
   }, [projectId]);
+
+  useEffect(() => {
+    const mql = window.matchMedia("(min-width: 1024px)");
+    const onChange = () => setIsDesktopViewport(mql.matches);
+    mql.addEventListener("change", onChange);
+    setIsDesktopViewport(mql.matches);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  // Closing the drawer when the viewport reaches the pinned-chat breakpoint
+  // guarantees exactly one mounted ChatPanel: a tablet user dragging the
+  // window to desktop size must never end up with both the drawer instance
+  // and the grid-column instance alive (their conversation states would
+  // fork, and sends from one would be invisible in the other).
+  useEffect(() => {
+    if (isDesktopViewport) {
+      setMobileChatOpen(false);
+    }
+  }, [isDesktopViewport]);
 
   useEffect(() => {
     if (
@@ -259,7 +309,7 @@ function ProjectWorkspacePage() {
         startedAt: new Date().toISOString(),
       });
       await Promise.all([refreshProjects(), refreshWorkspace()]);
-      await selectStage("generate");
+      await selectStage("build");
       toast.success("Generation started.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Generation failed");
@@ -328,13 +378,7 @@ function ProjectWorkspacePage() {
   };
 
   const removeProject = async () => {
-    if (
-      !window.confirm(
-        `Delete “${project.name}”? This removes the project from the workspace.`,
-      )
-    ) {
-      return;
-    }
+    setConfirmDelete(false);
     setBusy("delete");
     try {
       await deleteProject(project.id);
@@ -374,8 +418,8 @@ function ProjectWorkspacePage() {
         : readiness?.hasBlueprint
           ? "ready"
           : "idle",
-    generate:
-      activeStage === "generate"
+    build:
+      activeStage === "build"
         ? "active"
         : isGenerating
           ? "active"
@@ -390,8 +434,8 @@ function ProjectWorkspacePage() {
         : readiness?.canValidate
           ? "ready"
           : "blocked",
-    integrate:
-      activeStage === "integrate"
+    export:
+      activeStage === "export"
         ? "active"
         : readiness?.hasCompletedExecution
           ? readiness.studioConnected
@@ -418,7 +462,7 @@ function ProjectWorkspacePage() {
         </BreadcrumbList>
       </Breadcrumb>
 
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="flex flex-wrap items-center gap-3">
             <h1 className="font-display text-2xl font-bold tracking-tight">
@@ -439,7 +483,7 @@ function ProjectWorkspacePage() {
                 : "Realtime offline"}
             </Badge>
           </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+          <p className="mt-1 line-clamp-1 max-w-2xl text-sm text-muted-foreground">
             {project.description}
           </p>
         </div>
@@ -451,16 +495,39 @@ function ProjectWorkspacePage() {
             <Play className="mr-1 h-4 w-4" />
             {isGenerating ? "Generating…" : "Generate"}
           </Button>
+          <Button variant="outline" asChild className="border-border/60">
+            <Link to="/projects/$projectId/playtest" params={{ projectId }}>
+              <Gamepad2 className="mr-1 h-4 w-4" /> Playtest
+            </Link>
+          </Button>
           <CoverGeneratorDialog project={project} />
           <Button variant="outline" asChild className="border-border/60">
             <Link to="/projects">
               <ArrowLeft className="mr-1 h-4 w-4" /> Back
             </Link>
           </Button>
+          {/* Mobile chat button — visible below lg where the grid has no chat column */}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="lg:hidden"
+            onClick={() => setMobileChatOpen(true)}
+            aria-label="Open AI Co-pilot"
+          >
+            <MessageSquare className="h-5 w-5" />
+          </Button>
         </div>
       </div>
 
-      {(workspaceError || workspaceData?.degradedSources.length) && (
+      <div className="mb-6 rounded-2xl border border-border/60 bg-card/40 px-3 py-2">
+        <WorkspaceWorkflowRail
+          activeStage={activeStage}
+          statuses={stageStatuses}
+          onStageChange={(nextStage) => void selectStage(nextStage)}
+        />
+      </div>
+
+      {(workspaceError || (workspaceData?.degradedSources.length ?? 0) > 0) && (
         <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm">
           <p className="font-medium text-warning">Workspace data is degraded</p>
           <p className="mt-1 text-muted-foreground">
@@ -469,13 +536,7 @@ function ProjectWorkspacePage() {
         </Card>
       )}
 
-      <WorkspaceWorkflowRail
-        activeStage={activeStage}
-        statuses={stageStatuses}
-        onStageChange={(nextStage) => void selectStage(nextStage)}
-      />
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         <main className="min-w-0">
           <WorkspaceStageCanvas
             activeStage={activeStage}
@@ -498,24 +559,72 @@ function ProjectWorkspacePage() {
             onSyncStudio={() => void syncStudio()}
             onRefresh={() => void refreshWorkspace()}
             onSaveSettings={() => void saveSettings()}
-            onRemoveProject={() => void removeProject()}
+            onRemoveProject={() => setConfirmDelete(true)}
           />
         </main>
 
-        <WorkspaceContextRail
-          activeStage={activeStage}
-          projectStatus={project.status}
-          runStatus={activeRun?.status}
-          progress={progress}
-          currentStep={realtime.snapshot.currentStep}
-          realtimeConnected={realtime.snapshot.connected}
-          workspace={workspaceData}
-          recentActivity={realtime.logs}
-          refreshing={workspaceRefreshing}
-          onRefresh={() => void refreshWorkspace()}
-          onStageChange={(nextStage) => void selectStage(nextStage)}
-        />
+        <div className="hidden lg:block space-y-4">
+          {isDesktopViewport && <ChatPanel project={project} />}
+          <WorkspaceContextRail
+            activeStage={activeStage}
+            projectStatus={project.status}
+            runStatus={activeRun?.status}
+            progress={progress}
+            currentStep={realtime.snapshot.currentStep}
+            realtimeConnected={realtime.snapshot.connected}
+            workspace={workspaceData}
+            recentActivity={realtime.logs}
+            refreshing={workspaceRefreshing}
+            onRefresh={() => void refreshWorkspace()}
+            onStageChange={(nextStage) => void selectStage(nextStage)}
+          />
+        </div>
       </div>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the project, its generated artifacts,
+              execution history and chat conversation from the workspace. This
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => void removeProject()}
+            >
+              Delete project
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mobile/tablet Chat Drawer — Radix Dialog provides outside-click
+          and Escape closing; the built-in Sheet close button is top-right.
+          The drawer is mounted only while open so its ChatPanel and the
+          grid-column ChatPanel never coexist. */}
+      <Sheet open={mobileChatOpen} onOpenChange={setMobileChatOpen}>
+        <SheetContent
+          className="flex w-full max-w-sm flex-col gap-0 p-0"
+          side="right"
+        >
+          <div className="border-b border-border/60 px-4 py-3 pr-12">
+            <SheetTitle className="font-semibold">AI Co-pilot</SheetTitle>
+          </div>
+          <div className="min-h-0 flex-1 p-3">
+            {mobileChatOpen && (
+              <ChatPanel
+                project={project}
+                className="h-full border-0 bg-transparent"
+              />
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </AppLayout>
   );
 }

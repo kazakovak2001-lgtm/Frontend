@@ -36,8 +36,49 @@ const TAGLINES = [
   "The adventure begins",
 ];
 
+const SHAPES: Variant["shape"][] = ["hex", "orbit", "shard", "spark"];
+
+const STYLE_PRESETS = [
+  { id: "random", label: "Random" },
+  {
+    id: "crystal",
+    label: "Crystal Cavern",
+    hue: 200,
+    hue2: 270,
+    tagline: "Dig deeper",
+  },
+  { id: "neon", label: "Neon Cyber", hue: 320, hue2: 200, tagline: "Jack in" },
+  {
+    id: "island",
+    label: "Low-Poly Island",
+    hue: 150,
+    hue2: 210,
+    tagline: "Escape to paradise",
+  },
+  {
+    id: "dark",
+    label: "Minimal Dark",
+    hue: 265,
+    hue2: 285,
+    tagline: "Less is more",
+  },
+] as const;
+
+type StyleId = (typeof STYLE_PRESETS)[number]["id"];
+
+function styledVariant(styleId: StyleId, seed: number): Variant {
+  const preset = STYLE_PRESETS.find((p) => p.id === styleId);
+  if (!preset || !("hue" in preset)) return randomVariant(seed);
+  return {
+    hue: preset.hue,
+    hue2: preset.hue2,
+    shape: SHAPES[seed % SHAPES.length],
+    tagline: preset.tagline,
+  };
+}
+
 function randomVariant(seed: number): Variant {
-  const shapes: Variant["shape"][] = ["hex", "orbit", "shard", "spark"];
+  const shapes = SHAPES;
   return {
     hue: (seed * 47) % 360,
     hue2: (seed * 47 + 60 + (seed % 80)) % 360,
@@ -131,10 +172,11 @@ export function CoverGeneratorDialog({ project, trigger }: Props) {
   const [name, setName] = useState(project.name);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000));
   const [saving, setSaving] = useState(false);
+  const [styleId, setStyleId] = useState<StyleId>("random");
 
   const svg = useMemo(
-    () => buildCoverSvg(name || project.name, randomVariant(seed)),
-    [name, seed, project.name],
+    () => buildCoverSvg(name || project.name, styledVariant(styleId, seed)),
+    [name, seed, styleId, project.name],
   );
 
   const handleSave = async () => {
@@ -174,6 +216,26 @@ export function CoverGeneratorDialog({ project, trigger }: Props) {
             className="aspect-video w-full overflow-hidden rounded-xl border border-border/60 bg-black/40 [&>svg]:h-full [&>svg]:w-full"
             dangerouslySetInnerHTML={{ __html: svg }}
           />
+          <div className="space-y-1.5">
+            <Label>Style</Label>
+            <div className="flex flex-wrap gap-2">
+              {STYLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  aria-pressed={styleId === preset.id}
+                  onClick={() => setStyleId(preset.id)}
+                  className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                    styleId === preset.id
+                      ? "border-primary bg-primary/15 text-primary"
+                      : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
           <div className="space-y-1.5">
             <Label htmlFor="cover-title">Game title</Label>
             <Input

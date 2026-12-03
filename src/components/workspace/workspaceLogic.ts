@@ -1,12 +1,21 @@
 export const WORKSPACE_MODULE_STAGES = [
   "define",
-  "generate",
+  "build",
   "validate",
-  "integrate",
+  "export",
   "operate",
 ] as const;
 
 export type WorkspaceModuleStage = (typeof WORKSPACE_MODULE_STAGES)[number];
+
+// Map UI stage names to backend stage names
+// - "build" (UI) -> "generate" (backend)
+// - "export" (UI) -> "integrate" (backend)
+export function mapUIStageToBackend(stage: WorkspaceModuleStage): "define" | "generate" | "validate" | "integrate" | "operate" {
+  if (stage === "build") return "generate";
+  if (stage === "export") return "integrate";
+  return stage;
+}
 
 export const WORKSPACE_MODULE_KEYS = [
   "system",
@@ -32,9 +41,9 @@ const STAGE_MODULES: Record<
   readonly WorkspaceModuleKey[]
 > = {
   define: ["knowledge", "design", "memory"],
-  generate: ["planning", "build"],
+  build: ["planning", "build"],
   validate: ["controller", "simulation", "economy", "world", "quality"],
-  integrate: ["versions"],
+  export: ["versions"],
   operate: ["system", "analytics", "operations"],
 };
 
@@ -133,7 +142,7 @@ export function getWorkspaceNextAction(
   }
   if (!workspace.readiness.hasCompletedExecution) {
     return {
-      stage: "generate",
+      stage: "build",
       title: "Complete a generation run",
       description:
         "Start or inspect the execution until a completed package exists.",
@@ -148,7 +157,7 @@ export function getWorkspaceNextAction(
   }
   if (!workspace.readiness.studioConnected) {
     return {
-      stage: "integrate",
+      stage: "export",
       title: "Connect Roblox Studio",
       description: "Review the package and establish the Studio bridge.",
     };
@@ -156,14 +165,14 @@ export function getWorkspaceNextAction(
   if (!workspace.readiness.studioArtifactVerified) {
     return workspace.readiness.studioVerificationStatus === "failed"
       ? {
-          stage: "integrate",
+          stage: "export",
           title: "Resolve Studio verification",
           description:
             workspace.readiness.studioVerificationError ??
             "Review the failed artifact import before release.",
         }
       : {
-          stage: "integrate",
+          stage: "export",
           title: "Complete Studio verification",
           description:
             "Sync the generated package and wait for exact artifact receipts.",

@@ -49,10 +49,10 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
 
   return (
     <div className="flex h-full flex-col">
-      <div className="flex h-16 items-center px-5">
+      <div className="flex h-16 items-center justify-center">
         <Logo />
       </div>
-      <nav className="flex-1 space-y-1 px-3 py-4">
+      <nav className="flex-1 space-y-1 px-2.5 py-4">
         {NAV_ITEMS.map((item) => {
           const active =
             item.to === "/projects"
@@ -65,38 +65,30 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               key={item.to}
               to={item.to}
               onClick={onNavigate}
+              title={item.label}
               className={cn(
-                "flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium transition-all",
+                "flex items-center justify-center rounded-xl px-2.5 py-2 text-muted-foreground transition-all",
                 active
                   ? "bg-primary/15 text-primary shadow-glow"
-                  : "text-muted-foreground hover:bg-accent hover:text-foreground",
+                  : "hover:bg-accent hover:text-foreground",
               )}
             >
               <item.icon className="h-[18px] w-[18px]" />
-              {item.label}
             </Link>
           );
         })}
       </nav>
-      <div className="m-3 rounded-2xl glass p-4">
-        <div className="flex items-center gap-2 text-sm font-semibold">
-          <Sparkles className="h-4 w-4 text-cyan" />
-          AI Pipeline
-        </div>
-        <p className="mt-1 text-xs text-muted-foreground">
-          {activeProjectId
-            ? describeRealtimeSnapshot(live)
-            : "Open a project workspace to follow its live pipeline."}
-        </p>
+      <div className="m-2.5 rounded-2xl glass p-2.5">
         <Badge
           variant="outline"
-          className={`mt-3 ${
+          className={cn(
+            "w-full justify-center text-xs",
             live?.connected
               ? "border-success/30 bg-success/10 text-success"
-              : "border-cyan/30 bg-cyan/10 text-cyan"
-          }`}
+              : "border-cyan/30 bg-cyan/10 text-cyan",
+          )}
         >
-          {live?.connected ? "Realtime connected" : "Backend ready"}
+          {live?.connected ? "Connected" : "Ready"}
         </Badge>
       </div>
     </div>
@@ -159,7 +151,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
   return (
     <div className="min-h-screen w-full bg-background grid-bg">
       {/* Desktop sidebar */}
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 border-r border-border/60 bg-sidebar lg:block">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-[60px] border-r border-border/60 bg-sidebar lg:block">
         <SidebarContent />
       </aside>
 
@@ -183,7 +175,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      <div className="lg:pl-64">
+      <div className="lg:pl-[60px]">
         <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/60 bg-background/70 px-4 backdrop-blur-xl">
           <Button
             variant="ghost"
