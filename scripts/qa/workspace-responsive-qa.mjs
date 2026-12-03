@@ -269,6 +269,9 @@ async function inspectViewport(browserInstance, testCase) {
       }
       const canvasRect = stageCanvas.getBoundingClientRect();
       const railRect = contextRail.getBoundingClientRect();
+      const sideColumn =
+        contextRail.closest("[data-workspace-side]") ?? contextRail;
+      const sideRect = sideColumn.getBoundingClientRect();
       const workflowRect = workflow.getBoundingClientRect();
 
       return {
@@ -297,6 +300,7 @@ async function inspectViewport(browserInstance, testCase) {
             ?.textContent?.trim() ?? "",
         canvas: toRect(canvasRect),
         contextRail: toRect(railRect),
+        sideColumn: toRect(sideRect),
       };
 
       function toRect(value) {
@@ -353,8 +357,8 @@ async function inspectViewport(browserInstance, testCase) {
         `${testCase.name}: context rail is not beside the stage canvas`,
       );
       assert.ok(
-        Math.abs(metrics.contextRail.top - metrics.canvas.top) < 16,
-        `${testCase.name}: context rail top is misaligned`,
+        Math.abs(metrics.sideColumn.top - metrics.canvas.top) < 16,
+        `${testCase.name}: context column top is misaligned`,
       );
     } else {
       assert.ok(

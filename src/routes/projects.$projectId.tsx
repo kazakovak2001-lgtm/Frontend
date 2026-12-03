@@ -106,7 +106,7 @@ function ProjectWorkspacePage() {
   const [isDesktopViewport, setIsDesktopViewport] = useState(
     () =>
       typeof window === "undefined" ||
-      window.matchMedia("(min-width: 1024px)").matches,
+      window.matchMedia("(min-width: 1280px)").matches,
   );
   const pendingStartRef = useRef<string | undefined>(undefined);
   const activeRun = runs[projectId];
@@ -530,7 +530,7 @@ function ProjectWorkspacePage() {
           <Button
             variant="ghost"
             size="icon"
-            className="lg:hidden"
+            className="xl:hidden"
             onClick={() => setMobileChatOpen(true)}
             aria-label="Open AI Co-pilot"
           >
@@ -556,7 +556,7 @@ function ProjectWorkspacePage() {
         </Card>
       )}
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
         <main className="min-w-0">
           <WorkspaceStageCanvas
             activeStage={activeStage}
@@ -586,7 +586,7 @@ function ProjectWorkspacePage() {
           />
         </main>
 
-        <div className="hidden lg:block space-y-4">
+        <div className="space-y-4" data-workspace-side>
           {isDesktopViewport && <ChatPanel project={project} />}
           <WorkspaceContextRail
             activeStage={activeStage}

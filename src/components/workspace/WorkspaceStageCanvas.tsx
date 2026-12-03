@@ -350,7 +350,7 @@ export function WorkspaceStageCanvas({
     return (
       <StageSection
         id="export-stage-title"
-        title="Validate package and deliver"
+        title="Integrate and export"
         description="Inspect the generated package, download the manifest and manage the Roblox Studio bridge."
       >
         <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(340px,0.65fr)]">

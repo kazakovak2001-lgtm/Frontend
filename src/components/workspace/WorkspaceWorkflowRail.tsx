@@ -93,20 +93,20 @@ export function WorkspaceWorkflowRail({
   onStageChange: (stage: WorkspaceStage) => void;
 }) {
   return (
-    <nav aria-label="Project workflow" className="min-w-0 overflow-x-auto">
-      <ol className="flex min-w-max items-center gap-1">
+    <nav aria-label="Project workflow" className="min-w-0">
+      <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1">
         {STAGES.map((stage, index) => {
           const Icon = stage.icon;
           const status = statuses[stage.id] ?? "idle";
           const selected = activeStage === stage.id;
 
           return (
-            <li key={stage.id} className="flex items-center gap-1">
+            <li key={stage.id} className="flex items-center gap-1 sm:w-auto">
               {index > 0 && (
                 <span
                   aria-hidden
                   className={cn(
-                    "h-px w-4 sm:w-6",
+                    "hidden h-px w-4 sm:block sm:w-6",
                     status === "blocked" ? "bg-border/40" : "bg-primary/40",
                   )}
                 />
@@ -117,7 +117,7 @@ export function WorkspaceWorkflowRail({
                 aria-current={selected ? "step" : undefined}
                 onClick={() => onStageChange(stage.id)}
                 className={cn(
-                  "flex items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors",
+                  "flex w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors sm:w-auto",
                   selected
                     ? "border-primary/50 bg-primary/15 text-primary"
                     : "border-border/60 text-muted-foreground hover:border-primary/30 hover:text-foreground",
