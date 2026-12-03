@@ -64,7 +64,14 @@ type WorkspaceSearch = {
 
 export const Route = createFileRoute("/projects/$projectId")({
   validateSearch: (search: Record<string, unknown>): WorkspaceSearch => ({
-    stage: isWorkspaceStage(search.stage) ? search.stage : undefined,
+    // Legacy deep links used the backend stage names.
+    stage: isWorkspaceStage(search.stage)
+      ? search.stage
+      : search.stage === "integrate"
+        ? "export"
+        : search.stage === "generate"
+          ? "build"
+          : undefined,
     window: isGameCreationWindow(search.window) ? search.window : undefined,
   }),
   head: () => ({ meta: [{ title: "Workspace — Roblox AI Studio" }] }),

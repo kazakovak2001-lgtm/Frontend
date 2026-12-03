@@ -138,7 +138,7 @@ const cases = [
     name: "mobile-integrate",
     width: 390,
     height: 844,
-    stage: "integrate",
+    stage: "export",
     stageHeading: "Integrate and export",
     expectedToolHeading: "Project Versioning",
     workflowRows: 5,
@@ -231,7 +231,7 @@ async function inspectViewport(browserInstance, testCase) {
     await page
       .getByText(testCase.expectedToolHeading, { exact: true })
       .waitFor();
-    if (testCase.stage === "integrate") {
+    if (testCase.stage === "export") {
       await page
         .getByText("Generated artifacts verified", { exact: true })
         .waitFor();
