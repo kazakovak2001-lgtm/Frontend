@@ -11,7 +11,9 @@ export type WorkspaceModuleStage = (typeof WORKSPACE_MODULE_STAGES)[number];
 // Map UI stage names to backend stage names
 // - "build" (UI) -> "generate" (backend)
 // - "export" (UI) -> "integrate" (backend)
-export function mapUIStageToBackend(stage: WorkspaceModuleStage): "define" | "generate" | "validate" | "integrate" | "operate" {
+export function mapUIStageToBackend(
+  stage: WorkspaceModuleStage,
+): "define" | "generate" | "validate" | "integrate" | "operate" {
   if (stage === "build") return "generate";
   if (stage === "export") return "integrate";
   return stage;

@@ -51,7 +51,9 @@ import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRai
 
 // Map UI stage names to workspace module stages for backend compatibility
 // Since STAGE_MODULES now uses UI stage names, we just pass through
-function mapUIStageToModuleStage(stage?: WorkspaceStage): WorkspaceStage | undefined {
+function mapUIStageToModuleStage(
+  stage?: WorkspaceStage,
+): WorkspaceStage | undefined {
   return stage;
 }
 
@@ -721,18 +723,22 @@ function ModuleCard({
         useQualityScorecard &&
         typeof state.data === "object" &&
         state.data !== null && (
-          <QualityScorecard quality={state.data as {
-            score?: number;
-            economyHealth?: number;
-            economyIssues?: string[];
-            securitySafe?: boolean;
-            securityIssues?: string[];
-            securityScore?: number;
-          }} />
+          <QualityScorecard
+            quality={
+              state.data as {
+                score?: number;
+                economyHealth?: number;
+                economyIssues?: string[];
+                securitySafe?: boolean;
+                securityIssues?: string[];
+                securityScore?: number;
+              }
+            }
+          />
         )}
-      {state.data !== undefined &&
-        !useQualityScorecard &&
-        <WorkspaceModuleResult data={state.data} />}
+      {state.data !== undefined && !useQualityScorecard && (
+        <WorkspaceModuleResult data={state.data} />
+      )}
       {content}
       <div className="flex flex-wrap gap-2">{actions}</div>
     </Card>

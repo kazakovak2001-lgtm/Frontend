@@ -34,7 +34,13 @@ export function QualityScorecard({ quality }: QualityScorecardProps) {
           <CardTitle className="flex items-center justify-between">
             <span className="font-semibold">Quality Score</span>
             <Badge
-              variant={score >= 80 ? "default" : score >= 60 ? "outline" : "destructive"}
+              variant={
+                score >= 80
+                  ? "default"
+                  : score >= 60
+                    ? "outline"
+                    : "destructive"
+              }
               className="text-lg font-bold"
             >
               {score}/100
