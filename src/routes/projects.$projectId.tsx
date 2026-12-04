@@ -11,7 +11,7 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoader } from "@/components/PageLoader";
-import { ChatPanel } from "@/components/chat/ChatPanel";
+import { CopilotPanel } from "@/components/chat/CopilotPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
 import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
@@ -102,6 +102,8 @@ function ProjectWorkspacePage() {
   const [busy, setBusy] = useState<string>();
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  // The drawer is wider while the Claude Code terminal is showing.
+  const [drawerTerminal, setDrawerTerminal] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   // Combined unsaved state of the Define input windows. The windows own their
   // forms; the page only needs to know whether they differ from the saved
@@ -674,20 +676,34 @@ function ProjectWorkspacePage() {
           grid-column ChatPanel never coexist. */}
       <Sheet
         open={!isDesktopViewport && mobileChatOpen}
-        onOpenChange={setMobileChatOpen}
+        onOpenChange={(open) => {
+          setMobileChatOpen(open);
+          if (!open) setDrawerTerminal(false);
+        }}
       >
         <SheetContent
-          className="flex w-full max-w-sm flex-col gap-0 p-0"
+          className={`flex w-full flex-col gap-0 p-0 ${
+            drawerTerminal ? "max-w-xl sm:max-w-xl" : "max-w-sm"
+          }`}
           side="right"
+          onEscapeKeyDown={(event) => {
+            // Escape belongs to Claude Code while the terminal has focus.
+            const target = event.target as HTMLElement | null;
+            if (target?.closest?.("[data-terminal-root]"))
+              event.preventDefault();
+          }}
         >
           <div className="border-b border-border/60 px-4 py-3 pr-12">
             <SheetTitle className="font-semibold">AI Co-pilot</SheetTitle>
           </div>
           <div className="min-h-0 flex-1 p-3">
             {!isDesktopViewport && mobileChatOpen && (
-              <ChatPanel
+              <CopilotPanel
                 project={project}
-                className="h-full border-0 bg-transparent"
+                className="h-full"
+                chatClassName="border-0 bg-transparent"
+                onModeChange={(mode) => setDrawerTerminal(mode === "terminal")}
+                onSuggestProposal={saveDesign}
               />
             )}
           </div>

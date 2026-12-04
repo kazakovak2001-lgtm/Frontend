@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Send, Sparkles, Trash2 } from "lucide-react";
+import { MessageSquarePlus, Send, Sparkles, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
@@ -11,14 +11,25 @@ import {
   createChatProjectScope,
   deriveConversationState,
 } from "./chatProjectCoordination";
+import {
+  ChatProposalStrip,
+  useCoPilotProposals,
+} from "@/components/workspace/chatProposals";
 
 export function ChatPanel({
   project,
   className,
+  onSuggestProposal,
 }: {
   project: Project;
-  /** Overrides the default 60vh height, e.g. when mounted inside a drawer. */
   className?: string;
+  /** Called when the user approves a co-pilot proposal. The host (the
+   *  Define stage of the workspace) passes its `onSaveDesign` callback so
+   *  an approved proposal lands in the same save queue the windows use.
+   *  When omitted, the strip is not rendered: a panel outside the
+   *  workspace has nowhere to persist a brief proposal.
+   */
+  onSuggestProposal?: (patch: Partial<Project>) => Promise<void>;
 }) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [conversationId, setConversationId] = useState<string>();
@@ -28,6 +39,11 @@ export function ChatPanel({
   const messagesRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scope = useRef(createChatProjectScope(project.id)).current;
+  // The proposal strip is only meaningful when the host wants to persist
+  // brief edits. A bare chat panel (e.g. a future dashboard preview) has
+  // no brief to write to, so we only mount the strip when `onSaveDesign`
+  // is provided.
+  const proposals = useCoPilotProposals(project, onSuggestProposal ?? (async () => {}));
 
   useEffect(() => {
     const viewport = messagesRef.current;
@@ -191,13 +207,7 @@ export function ChatPanel({
           </div>
         )}
         {messages.map((m) => (
-          <div
-            key={m.id}
-            className={cn(
-              "flex gap-3",
-              m.role === "user" && "flex-row-reverse",
-            )}
-          >
+          <div key={m.id} className={cn("flex gap-3", m.role === "user" && "flex-row-reverse")}>
             <Avatar className="h-8 w-8 shrink-0">
               <AvatarFallback
                 className={cn(
@@ -214,15 +224,28 @@ export function ChatPanel({
                 )}
               </AvatarFallback>
             </Avatar>
-            <div
-              className={cn(
-                "max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm",
-                m.role === "user"
-                  ? "bg-primary text-primary-foreground"
-                  : "bg-secondary text-secondary-foreground",
+            <div className="min-w-0 flex-1">
+              <div
+                className={cn(
+                  "max-w-[80%] whitespace-pre-wrap rounded-2xl px-4 py-2.5 text-sm",
+                  m.role === "user"
+                    ? "bg-primary text-primary-foreground"
+                    : "bg-secondary text-secondary-foreground",
+                )}
+              >
+                {m.content}
+              </div>
+              {m.role === "assistant" && onSuggestProposal && (
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  className="mt-1 h-7 gap-1 px-2 text-xs"
+                  onClick={() => proposals.suggestFromText(m.content)}
+                >
+                  <MessageSquarePlus className="h-3 w-3" />
+                  Suggest from chat
+                </Button>
               )}
-            >
-              {m.content}
             </div>
           </div>
         ))}
@@ -247,6 +270,17 @@ export function ChatPanel({
       </div>
 
       <div className="border-t border-border/60 p-3">
+        {onSuggestProposal && proposals.pending.length > 0 && (
+          <div className="mb-3">
+            <ChatProposalStrip
+              project={project}
+              proposals={proposals.pending}
+              busy={proposals.busy}
+              onApprove={proposals.approve}
+              onDismiss={proposals.dismiss}
+            />
+          </div>
+        )}
         <div className="flex items-end gap-2">
           <Textarea
             ref={inputRef}

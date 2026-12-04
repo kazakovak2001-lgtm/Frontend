@@ -299,7 +299,49 @@ export function projectToBlueprint(project: Project): JsonRecord {
 }
 
 function projectIntent(project: Project) {
-  return `Build ${project.name}, a ${project.genre} ${project.gameType}: ${project.description}`;
+  // The planning DAG and the autonomous session both run on the saved brief,
+  // not only on the top-level fields. `gameConcept` and `mapEnvironment` are
+  // persisted through `PUT /projects/:id` (the Define windows) and the
+  // backend treats them as canonical for generation. Without this, the
+  // orchestrator would plan a generic `name + genre + description` even when
+  // the user filled in vision, gameplay loop, core mechanics, world theme,
+  // environment type, etc. The co-pilot's "approval" of those proposals
+  // (Phase B) lands in the same fields, so the planner must see them too.
+  const intent = [
+    project.name,
+    project.description.trim() ? project.description : undefined,
+  ]
+    .filter(Boolean)
+    .join(": ");
+  const concept = project.gameConcept;
+  if (!concept) return intent;
+  const sections = [
+    concept.vision && `Vision: ${concept.vision}`,
+    concept.gameplayLoop && `Gameplay loop: ${concept.gameplayLoop}`,
+    concept.coreMechanics?.length &&
+      `Core mechanics: ${concept.coreMechanics.join(", ")}`,
+    concept.playerExperience && `Player experience: ${concept.playerExperience}`,
+    concept.designConstraints?.length &&
+      `Design constraints: ${concept.designConstraints.join(", ")}`,
+  ].filter(Boolean);
+  if (!sections.length) return intent;
+  return `${intent} [${sections.join(" · ")}]`;
+}
+
+function projectPlanningConstraints(project: Project) {
+  // The constraints array is passed to `/plan/create` as hard guardrails.
+  // Top-level difficulty/players are the product-level constraints; the
+  // user-stated `designConstraints` list from the Game Concept window is a
+  // design-level constraint that the planner must respect.
+  const constraints: string[] = [
+    `Difficulty: ${project.difficulty}`,
+    `Players: ${project.players}`,
+  ];
+  const designConstraints = project.gameConcept?.designConstraints;
+  if (designConstraints?.length) {
+    constraints.push(...designConstraints.map((c) => `Design: ${c}`));
+  }
+  return constraints;
 }
 
 function projectDomainGenre(project: Project) {
@@ -588,10 +630,7 @@ export const backendApi = {
           "/plan/create",
           json("POST", {
             intent: projectIntent(project),
-            constraints: [
-              `Difficulty: ${project.difficulty}`,
-              `Players: ${project.players}`,
-            ],
+            constraints: projectPlanningConstraints(project),
             projectId: project.id,
           }),
         );
