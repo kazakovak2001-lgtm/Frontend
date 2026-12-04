@@ -92,6 +92,24 @@ jobs:
             --tag "$INT1B_BACKEND_IMAGE" \
             backend-source
 
+      # CI-OLLAMA-DOUBLE-1. Ollama is the only permitted LLM provider and the
+      # chat/concept routes answer 503 without one. This job has no real model,
+      # so it runs the backend's Ollama-protocol test double from the pinned
+      # backend checkout. It proves the HTTP contract and persistence plumbing
+      # only: it is not a model and says nothing about generated content quality.
+      - name: Start Ollama protocol test double
+        run: |
+          mkdir -p artifacts/int-1b
+          nohup env PORT=11435 HOST=0.0.0.0 node backend-source/scripts/ci/ollama-test-double.mjs \
+            > artifacts/int-1b/ollama-test-double.log 2>&1 &
+          for attempt in $(seq 1 15); do
+            if curl --fail --silent http://127.0.0.1:11435/api/tags > /dev/null; then
+              exit 0
+            fi
+            sleep 1
+          done
+          cat artifacts/int-1b/ollama-test-double.log || true
+          exit 1
       - name: Start PostgreSQL-backed production backend
         run: |
           docker run --detach \
@@ -102,6 +120,8 @@ jobs:
             --env STORAGE_PROVIDER=postgres \
             --env DATABASE_URL="$INT1B_DATABASE_URL" \
             --env FRONTEND_URL="$INT1B_FRONTEND_ORIGIN" \
+            --env OLLAMA_URL=http://127.0.0.1:11435 \
+            --env OLLAMA_MODEL=test-double \
             "$INT1B_BACKEND_IMAGE"
           for attempt in $(seq 1 90); do
             if curl --fail --silent http://127.0.0.1:5051/health >/dev/null; then

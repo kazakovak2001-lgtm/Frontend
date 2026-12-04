@@ -65,11 +65,7 @@ if (!isLegacyIntegrationManifest && !isCanonicalMar004Manifest) {
 if (isCanonicalMar004Manifest) {
   assertSha(manifest.frontend?.runtimeSha, "manifest.frontend.runtimeSha");
   assertSha(manifest.backend?.runtimeSha, "manifest.backend.runtimeSha");
-  if (manifest.backend.runtimeSha !== manifest.backend?.candidateSha) {
-    fail(
-      "manifest.backend.runtimeSha must equal manifest.backend.candidateSha",
-    );
-  }
+  assertSha(manifest.backend?.candidateSha, "manifest.backend.candidateSha");
 }
 
 assertExactArray(
@@ -131,6 +127,23 @@ function assertPinnedAncestor(root, sha, label) {
 }
 assertPinnedAncestor(frontendRoot, pinnedFrontendSha, "Frontend");
 assertPinnedAncestor(backendRoot, pinnedBackendSha, "Backend");
+// The backend release inventory names the runtime commit; the checked-out
+// candidate may be a later administrative commit that contains it.
+const pinnedBackendRuntimeSha = isCanonicalMar004Manifest
+  ? manifest.backend.runtimeSha
+  : pinnedBackendSha;
+assertPinnedAncestor(backendRoot, pinnedBackendRuntimeSha, "Backend runtime");
+try {
+  execFileSync(
+    "git",
+    ["merge-base", "--is-ancestor", pinnedBackendRuntimeSha, pinnedBackendSha],
+    { cwd: backendRoot, stdio: "pipe" },
+  );
+} catch {
+  fail(
+    `Backend runtime commit ${pinnedBackendRuntimeSha} is not an ancestor of candidate ${pinnedBackendSha}`,
+  );
+}
 
 const actualFrontendSha = git(frontendRoot, "rev-parse", "HEAD");
 const actualBackendSha = git(backendRoot, "rev-parse", "HEAD");
@@ -144,9 +157,11 @@ if (isCanonicalMar004Manifest) {
       "utf8",
     ),
   );
-  if (backendInventory.runtimePair?.backend?.commit !== pinnedBackendSha) {
+  if (
+    backendInventory.runtimePair?.backend?.commit !== pinnedBackendRuntimeSha
+  ) {
     fail(
-      `Backend inventory pins ${backendInventory.runtimePair?.backend?.commit}, manifest pins ${pinnedBackendSha}`,
+      `Backend inventory pins ${backendInventory.runtimePair?.backend?.commit}, manifest runtime pins ${pinnedBackendRuntimeSha}`,
     );
   }
   if (
