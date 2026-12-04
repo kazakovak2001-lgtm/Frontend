@@ -69,6 +69,7 @@ function LoginPage() {
             <Label htmlFor="password">Password</Label>
             <Link
               to="/forgot-password"
+              search={authSearch}
               className="text-xs text-primary hover:underline"
             >
               Forgot password?

@@ -175,8 +175,8 @@ export function WorkspaceAgentPipeline({ agents }: { agents: Agent[] }) {
         <div className="space-y-4">
           {!summary.anyReported && (
             <p className="rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
-              Nothing has run yet. Press Generate and each agent shows up here
-              as it starts.
+              No agent activity reported. Each agent shows up here as it reports
+              progress.
             </p>
           )}
 

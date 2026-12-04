@@ -115,6 +115,11 @@ export function GameCreationWindows({
   useEffect(() => {
     onDraftChange?.({ dirty, saveAll });
   }, [dirty, saveAll, onDraftChange]);
+  // Leaving Define discards the forms, so the page must stop guarding them.
+  useEffect(
+    () => () => onDraftChange?.({ dirty: false, saveAll: async () => true }),
+    [onDraftChange],
+  );
 
   return (
     <Card className="border-border/60 bg-card/50 p-5">
@@ -257,19 +262,26 @@ function useSaveFlow(
   onSave: (patch: Partial<Project>) => Promise<void>,
 ): [SaveState, (patch: Partial<Project>) => Promise<boolean>, () => void] {
   const [state, setState] = useState<SaveState>({ status: "idle" });
-  const save = async (patch: Partial<Project>) => {
-    setState({ status: "saving" });
-    try {
-      await onSave(patch);
-      setState({ status: "saved" });
-      return true;
-    } catch (error) {
-      setState({
-        status: "error",
-        message: error instanceof Error ? error.message : "Save failed",
-      });
-      return false;
-    }
+  // Saves of one window run strictly one after another, so the request that
+  // is persisted last is always the last one submitted.
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const save = (patch: Partial<Project>) => {
+    const run = queue.current.then(async () => {
+      setState({ status: "saving" });
+      try {
+        await onSave(patch);
+        setState({ status: "saved" });
+        return true;
+      } catch (error) {
+        setState({
+          status: "error",
+          message: error instanceof Error ? error.message : "Save failed",
+        });
+        return false;
+      }
+    });
+    queue.current = run;
+    return run;
   };
   return [state, save, () => setState({ status: "idle" })];
 }

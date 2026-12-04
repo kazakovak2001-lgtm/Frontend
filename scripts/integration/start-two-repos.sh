@@ -39,6 +39,12 @@ docker build \
 # backend checkout. It proves the HTTP contract and persistence plumbing only;
 # it is not a model and says nothing about generated content quality.
 ollama_double_log="$evidence_dir/ollama-test-double.log"
+# A double left over from an earlier start would pass the readiness probe below
+# while stop-two-repos.sh only knows the new PID. Refuse to start on top of it.
+if curl --fail --silent http://127.0.0.1:11435/api/tags >/dev/null; then
+  printf 'Port 11435 already serves an Ollama endpoint; run stop-two-repos.sh first.\n' >&2
+  exit 1
+fi
 nohup env PORT=11435 HOST=0.0.0.0 node "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" \
   >"$ollama_double_log" 2>&1 &
 echo "$!" >/tmp/integration-1a-ollama-double.pid

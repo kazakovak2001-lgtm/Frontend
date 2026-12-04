@@ -73,11 +73,13 @@ export function WorkspaceRunSummary({
         </div>
       )}
 
-      {run.failedAgents.length > 0 && (
+      {(run.failedAgents.length > 0 || run.errorMessage) && (
         <div className="mt-4 rounded-xl border border-destructive/30 bg-destructive/5 p-3 text-sm">
-          <p className="font-medium text-destructive">
-            Failed: {run.failedAgents.join(", ")}
-          </p>
+          {run.failedAgents.length > 0 && (
+            <p className="font-medium text-destructive">
+              Failed: {run.failedAgents.join(", ")}
+            </p>
+          )}
           {run.errorMessage && (
             <p className="mt-1 break-words text-xs text-muted-foreground">
               {run.errorMessage}
