@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -31,6 +37,19 @@ import {
   type GameCreationWindow,
 } from "@/components/workspace/gameCreationWindow";
 
+/** What a window exposes so the page can save it before generating. */
+export interface WindowController {
+  isDirty: () => boolean;
+  save: () => Promise<boolean>;
+}
+
+/** Combined state of both windows, reported to the page. */
+export interface DesignDraft {
+  dirty: boolean;
+  /** Saves every window with changes; false when any save or validation fails. */
+  saveAll: () => Promise<boolean>;
+}
+
 type SaveState =
   | { status: "idle" }
   | { status: "saving" }
@@ -47,12 +66,56 @@ export function GameCreationWindows({
   activeWindow,
   onWindowChange,
   onSave,
+  onDraftChange,
 }: {
   project: Project;
   activeWindow: GameCreationWindow;
   onWindowChange: (next: GameCreationWindow) => void;
   onSave: (patch: Partial<Project>) => Promise<void>;
+  onDraftChange?: (draft: DesignDraft) => void;
 }) {
+  const controllers = useRef<Record<string, WindowController | null>>({
+    concept: null,
+    map: null,
+  });
+  const [dirtyFlags, setDirtyFlags] = useState({ concept: false, map: false });
+  const registerConcept = useCallback((c: WindowController | null) => {
+    controllers.current.concept = c;
+  }, []);
+  const registerMap = useCallback((c: WindowController | null) => {
+    controllers.current.map = c;
+  }, []);
+  const setConceptDirty = useCallback(
+    (dirty: boolean) =>
+      setDirtyFlags((p) =>
+        p.concept === dirty ? p : { ...p, concept: dirty },
+      ),
+    [],
+  );
+  const setMapDirty = useCallback(
+    (dirty: boolean) =>
+      setDirtyFlags((p) => (p.map === dirty ? p : { ...p, map: dirty })),
+    [],
+  );
+  const showWindow = useRef(onWindowChange);
+  showWindow.current = onWindowChange;
+  const saveAll = useCallback(async () => {
+    for (const { id } of GAME_CREATION_WINDOWS) {
+      const controller = controllers.current[id];
+      if (!controller?.isDirty()) continue;
+      if (!(await controller.save())) {
+        // Bring the window that failed (validation or save) into view.
+        showWindow.current(id);
+        return false;
+      }
+    }
+    return true;
+  }, []);
+  const dirty = dirtyFlags.concept || dirtyFlags.map;
+  useEffect(() => {
+    onDraftChange?.({ dirty, saveAll });
+  }, [dirty, saveAll, onDraftChange]);
+
   return (
     <Card className="border-border/60 bg-card/50 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -63,26 +126,42 @@ export function GameCreationWindows({
             start a new generation.
           </p>
         </div>
-        <div
-          role="tablist"
-          aria-label="Game creation windows"
-          className="flex gap-2"
-        >
-          {GAME_CREATION_WINDOWS.map((item) => (
-            <Button
-              key={item.id}
-              type="button"
-              role="tab"
-              id={`game-creation-tab-${item.id}`}
-              aria-selected={activeWindow === item.id}
-              aria-controls={`game-creation-panel-${item.id}`}
-              variant={activeWindow === item.id ? "default" : "outline"}
-              size="sm"
-              onClick={() => onWindowChange(item.id)}
+        <div className="flex flex-col items-end gap-2">
+          {dirty && (
+            <span
+              role="status"
+              className="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
             >
-              {item.label}
-            </Button>
-          ))}
+              Unsaved changes
+            </span>
+          )}
+          <div
+            role="tablist"
+            aria-label="Game creation windows"
+            className="flex gap-2"
+          >
+            {GAME_CREATION_WINDOWS.map((item) => (
+              <Button
+                key={item.id}
+                type="button"
+                role="tab"
+                id={`game-creation-tab-${item.id}`}
+                aria-selected={activeWindow === item.id}
+                aria-controls={`game-creation-panel-${item.id}`}
+                variant={activeWindow === item.id ? "default" : "outline"}
+                size="sm"
+                onClick={() => onWindowChange(item.id)}
+              >
+                {item.label}
+                {dirtyFlags[item.id] && (
+                  <span
+                    aria-hidden
+                    className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-warning"
+                  />
+                )}
+              </Button>
+            ))}
+          </div>
         </div>
       </div>
 
@@ -93,7 +172,12 @@ export function GameCreationWindows({
         hidden={activeWindow !== "concept"}
         className="mt-5"
       >
-        <GameConceptWindow project={project} onSave={onSave} />
+        <GameConceptWindow
+          project={project}
+          onSave={onSave}
+          register={registerConcept}
+          onDirtyChange={setConceptDirty}
+        />
       </div>
       <div
         role="tabpanel"
@@ -102,7 +186,12 @@ export function GameCreationWindows({
         hidden={activeWindow !== "map"}
         className="mt-5"
       >
-        <MapEnvironmentWindow project={project} onSave={onSave} />
+        <MapEnvironmentWindow
+          project={project}
+          onSave={onSave}
+          register={registerMap}
+          onDirtyChange={setMapDirty}
+        />
       </div>
     </Card>
   );
@@ -139,20 +228,47 @@ function useProjectForm<T extends { [K in keyof T]: string }>(
   return [form, setForm];
 }
 
+/**
+ * Lets the page read and save a window without owning its form state. The
+ * controller always reads the latest form through a ref.
+ */
+function useWindowController(
+  register: ((controller: WindowController | null) => void) | undefined,
+  onDirtyChange: ((dirty: boolean) => void) | undefined,
+  dirty: boolean,
+  submit: () => Promise<boolean>,
+) {
+  const latest = useRef({ dirty, submit });
+  latest.current = { dirty, submit };
+  useEffect(() => {
+    register?.({
+      isDirty: () => latest.current.dirty,
+      save: () => latest.current.submit(),
+    });
+    return () => register?.(null);
+  }, [register]);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+}
+
 function useSaveFlow(
   onSave: (patch: Partial<Project>) => Promise<void>,
-): [SaveState, (patch: Partial<Project>) => Promise<void>, () => void] {
+): [SaveState, (patch: Partial<Project>) => Promise<boolean>, () => void] {
   const [state, setState] = useState<SaveState>({ status: "idle" });
   const save = async (patch: Partial<Project>) => {
     setState({ status: "saving" });
     try {
       await onSave(patch);
       setState({ status: "saved" });
+      return true;
     } catch (error) {
       setState({
         status: "error",
         message: error instanceof Error ? error.message : "Save failed",
       });
+      return false;
     }
   };
   return [state, save, () => setState({ status: "idle" })];
@@ -161,9 +277,13 @@ function useSaveFlow(
 export function GameConceptWindow({
   project,
   onSave,
+  register,
+  onDirtyChange,
 }: {
   project: Project;
   onSave: (patch: Partial<Project>) => Promise<void>;
+  register?: (controller: WindowController | null) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [form, setForm] = useProjectForm(project, conceptFormFromProject);
   const [errors, setErrors] = useState<FormErrors<GameConceptForm>>({});
@@ -188,13 +308,14 @@ export function GameConceptWindow({
   const submit = async () => {
     const found = validateConceptForm(form);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) return false;
     const patch = buildConceptPatch(project, form);
-    if (!patch) return;
-    await save(patch);
+    if (!patch) return true;
+    return save(patch);
   };
 
   const dirty = buildConceptPatch(project, form) !== null;
+  useWindowController(register, onDirtyChange, dirty, submit);
 
   return (
     <WindowForm
@@ -314,9 +435,13 @@ export function GameConceptWindow({
 export function MapEnvironmentWindow({
   project,
   onSave,
+  register,
+  onDirtyChange,
 }: {
   project: Project;
   onSave: (patch: Partial<Project>) => Promise<void>;
+  register?: (controller: WindowController | null) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [form, setForm] = useProjectForm(project, mapFormFromProject);
   const [errors, setErrors] = useState<FormErrors<MapEnvironmentForm>>({});
@@ -339,13 +464,14 @@ export function MapEnvironmentWindow({
   const submit = async () => {
     const found = validateMapForm(form);
     setErrors(found);
-    if (Object.keys(found).length) return;
+    if (Object.keys(found).length) return false;
     const patch = buildMapPatch(project, form);
-    if (!patch) return;
-    await save(patch);
+    if (!patch) return true;
+    return save(patch);
   };
 
   const dirty = buildMapPatch(project, form) !== null;
+  useWindowController(register, onDirtyChange, dirty, submit);
 
   return (
     <WindowForm

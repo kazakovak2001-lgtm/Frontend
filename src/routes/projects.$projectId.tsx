@@ -1,5 +1,10 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createFileRoute,
+  Link,
+  useBlocker,
+  useNavigate,
+} from "@tanstack/react-router";
 import { Folder } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { Card } from "@/components/ui/card";
@@ -9,6 +14,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
 import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
+import { type DesignDraft } from "@/components/workspace/GameCreationWindows";
 import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
 import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
 import {
@@ -96,6 +102,33 @@ function ProjectWorkspacePage() {
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  // Combined unsaved state of the Define input windows. The windows own their
+  // forms; the page only needs to know whether they differ from the saved
+  // project and to be able to save them before generating or leaving.
+  const designDraft = useRef<DesignDraft>({
+    dirty: false,
+    saveAll: async () => true,
+  });
+  const [designDirty, setDesignDirty] = useState(false);
+  const [confirmGenerate, setConfirmGenerate] = useState(false);
+  const [savingBeforeGenerate, setSavingBeforeGenerate] = useState(false);
+  const handleDraftChange = useCallback((draft: DesignDraft) => {
+    designDraft.current = draft;
+    setDesignDirty(draft.dirty);
+  }, []);
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      if (!designDraft.current.dirty) return false;
+      // Switching between the two input windows keeps both forms mounted.
+      const nextStage = (next.search as { stage?: string }).stage;
+      const stayingInDefine =
+        next.pathname === current.pathname &&
+        (nextStage === undefined || nextStage === "define");
+      return !stayingInDefine;
+    },
+    enableBeforeUnload: () => designDraft.current.dirty,
+    withResolver: true,
+  });
   // The pinned side panel (chat tab) exists only from `xl` up. Tracking the
   // same breakpoint in JS lets exactly one ChatPanel instance exist at a
   // time (grid column or drawer), so conversation state never forks between
@@ -398,6 +431,20 @@ function ProjectWorkspacePage() {
     }
   };
 
+  const saveAndGenerate = async () => {
+    setSavingBeforeGenerate(true);
+    const saved = await designDraft.current.saveAll();
+    setSavingBeforeGenerate(false);
+    setConfirmGenerate(false);
+    if (!saved) {
+      toast.error(
+        "The brief could not be saved, so generation was not started. Fix the highlighted window and try again.",
+      );
+      return;
+    }
+    await startGeneration();
+  };
+
   const selectWindow = (next: GameCreationWindow) =>
     navigate({
       to: "/projects/$projectId",
@@ -444,8 +491,15 @@ function ProjectWorkspacePage() {
         progress={progress}
         isGenerating={isGenerating}
         realtimeConnected={realtime.snapshot.connected}
-        generateDisabled={busy === "generate" || isGenerating}
-        onGenerate={() => void startGeneration()}
+        generateDisabled={
+          busy === "generate" || isGenerating || savingBeforeGenerate
+        }
+        onGenerate={() => {
+          // Generation always runs on the saved brief: ask before leaving
+          // unsaved input behind.
+          if (designDirty) setConfirmGenerate(true);
+          else void startGeneration();
+        }}
         onOpenChat={() => setMobileChatOpen(true)}
         stepper={
           <WorkspaceWorkflowRail
@@ -497,6 +551,7 @@ function ProjectWorkspacePage() {
                 activeWindow={creationWindow ?? "concept"}
                 onWindowChange={(next) => void selectWindow(next)}
                 onSaveDesign={saveDesign}
+                onDraftChange={handleDraftChange}
               />
             </main>
           </div>
@@ -531,6 +586,62 @@ function ProjectWorkspacePage() {
           />
         </div>
       </div>
+
+      <AlertDialog
+        open={confirmGenerate}
+        onOpenChange={(open) => {
+          if (!savingBeforeGenerate) setConfirmGenerate(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              Generation uses the saved brief. Save your changes first so it
+              runs on what you see here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={savingBeforeGenerate}>
+              Cancel and continue editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={savingBeforeGenerate}
+              onClick={(event) => {
+                event.preventDefault();
+                void saveAndGenerate();
+              }}
+            >
+              {savingBeforeGenerate ? "Saving…" : "Save and Generate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes in the game brief. They will be lost if
+              you leave this page.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+              Keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => blocker.proceed?.()}>
+              Leave without saving
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
 
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>

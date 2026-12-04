@@ -12,7 +12,10 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GameCreationWindows } from "@/components/workspace/GameCreationWindows";
+import {
+  GameCreationWindows,
+  type DesignDraft,
+} from "@/components/workspace/GameCreationWindows";
 import type { GameCreationWindow } from "@/components/workspace/gameCreationWindow";
 import { WorkspaceAgentPipeline } from "@/components/workspace/WorkspaceAgentPipeline";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
@@ -67,6 +70,7 @@ export function WorkspaceStageCanvas({
   activeWindow,
   onWindowChange,
   onSaveDesign,
+  onDraftChange,
 }: {
   activeStage: WorkspaceStage;
   project: Project;
@@ -90,6 +94,7 @@ export function WorkspaceStageCanvas({
   activeWindow: GameCreationWindow;
   onWindowChange: (next: GameCreationWindow) => void;
   onSaveDesign: (patch: Partial<Project>) => Promise<void>;
+  onDraftChange?: (draft: DesignDraft) => void;
 }) {
   const manifest = workspace?.manifest;
   const readiness = workspace?.readiness;
@@ -124,6 +129,7 @@ export function WorkspaceStageCanvas({
               activeWindow={activeWindow}
               onWindowChange={onWindowChange}
               onSave={onSaveDesign}
+              onDraftChange={onDraftChange}
             />
 
             <details className="group rounded-xl border border-border/60 bg-card/30">
