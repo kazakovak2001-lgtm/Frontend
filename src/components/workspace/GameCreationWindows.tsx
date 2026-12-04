@@ -158,6 +158,15 @@ export function GameCreationWindows({
                 onClick={() => onWindowChange(item.id)}
               >
                 {item.label}
+                {item.id === "concept" && brief.missing.length > 0 && (
+                  <span
+                    className="ml-1.5 rounded-full bg-background/30 px-1.5 text-[11px] tabular-nums"
+                    title="Key fields still empty"
+                  >
+                    {brief.missing.length}
+                    <span className="sr-only"> key fields empty</span>
+                  </span>
+                )}
                 {dirtyFlags[item.id] && (
                   <span
                     aria-hidden
@@ -404,6 +413,7 @@ export function GameConceptWindow({
       onSubmit={() => void submit()}
     >
       <Field
+        keyField
         id="gc-description"
         label="Core game idea"
         error={errors.description}
@@ -415,7 +425,7 @@ export function GameConceptWindow({
           onChange={(e) => set("description", e.target.value)}
         />
       </Field>
-      <Field id="gc-vision" label="Vision" error={errors.vision}>
+      <Field keyField id="gc-vision" label="Vision" error={errors.vision}>
         <Textarea
           id="gc-vision"
           rows={3}
@@ -460,6 +470,7 @@ export function GameConceptWindow({
         </Field>
       </div>
       <Field
+        keyField
         id="gc-loop"
         label="Main gameplay loop"
         error={errors.gameplayLoop}
@@ -472,6 +483,7 @@ export function GameConceptWindow({
         />
       </Field>
       <Field
+        keyField
         id="gc-mechanics"
         label="Core mechanics (one per line)"
         error={errors.coreMechanics}
@@ -484,6 +496,7 @@ export function GameConceptWindow({
         />
       </Field>
       <Field
+        keyField
         id="gc-experience"
         label="Intended player experience"
         error={errors.playerExperience}
@@ -637,16 +650,24 @@ function Field({
   id,
   label,
   error,
+  keyField,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  /** Counted in the brief summary shown above the form. */
+  keyField?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-baseline justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {keyField && (
+          <span className="text-xs text-muted-foreground">Key field</span>
+        )}
+      </div>
       {children}
       {error && (
         <p role="alert" className="text-sm text-destructive">
