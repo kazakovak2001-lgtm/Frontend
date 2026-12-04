@@ -233,6 +233,9 @@ async function inspectViewport(browserInstance, testCase) {
     if (testCase.toolsInDock) {
       // Technical tools live in a collapsed bottom dock; open it first.
       await page.getByTestId("workspace-dev-dock-toggle").click();
+      // Playwright scrolls the toggle into view on narrow viewports; that is the
+      // harness, not a page jump, so reset before measuring.
+      await page.evaluate(() => window.scrollTo(0, 0));
     }
     await page
       .getByText(testCase.expectedToolHeading, { exact: true })
