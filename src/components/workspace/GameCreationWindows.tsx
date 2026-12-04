@@ -26,6 +26,7 @@ import {
   conceptFormFromProject,
   mapFormFromProject,
   reconcileForm,
+  summarizeBrief,
   validateConceptForm,
   validateMapForm,
   type FormErrors,
@@ -117,6 +118,8 @@ export function GameCreationWindows({
     return true;
   }, []);
   const dirty = dirtyFlags.concept || dirtyFlags.map;
+  const brief = summarizeBrief(project);
+  const [savingAll, setSavingAll] = useState(false);
   useEffect(() => {
     onDraftChange?.({ dirty, saveAll });
   }, [dirty, saveAll, onDraftChange]);
@@ -137,14 +140,6 @@ export function GameCreationWindows({
           </p>
         </div>
         <div className="flex flex-col items-end gap-2">
-          {dirty && (
-            <span
-              role="status"
-              className="rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
-            >
-              Unsaved changes
-            </span>
-          )}
           <div
             role="tablist"
             aria-label="Game creation windows"
@@ -172,6 +167,47 @@ export function GameCreationWindows({
               </Button>
             ))}
           </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
+        <div className="min-w-0 text-sm">
+          <p>
+            <span className="font-medium">Brief</span>{" "}
+            <span className="tabular-nums text-muted-foreground">
+              {brief.filled} of {brief.total} key fields filled
+            </span>
+          </p>
+          {brief.missing.length > 0 && (
+            <p className="truncate text-xs text-muted-foreground">
+              Missing: {brief.missing.join(", ")}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            role="status"
+            className={
+              dirty
+                ? "rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                : "text-xs text-muted-foreground"
+            }
+          >
+            {dirty ? "Unsaved changes" : "All changes saved"}
+          </span>
+          {dirty && (
+            <Button
+              type="button"
+              size="sm"
+              disabled={savingAll}
+              onClick={() => {
+                setSavingAll(true);
+                void saveAll().finally(() => setSavingAll(false));
+              }}
+            >
+              {savingAll ? "Saving…" : "Save changes"}
+            </Button>
+          )}
         </div>
       </div>
 

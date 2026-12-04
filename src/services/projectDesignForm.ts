@@ -366,3 +366,31 @@ export function applyDesignPatch(
       : project.mapEnvironment,
   };
 }
+
+const BRIEF_KEY_FIELDS: ReadonlyArray<[keyof GameConceptForm, string]> = [
+  ["description", "Core game idea"],
+  ["vision", "Vision"],
+  ["gameplayLoop", "Main gameplay loop"],
+  ["coreMechanics", "Core mechanics"],
+  ["playerExperience", "Intended player experience"],
+];
+
+/**
+ * How much of the brief is filled in on the saved project. Genre and target
+ * audience always carry a value, so only the free-text fields are counted.
+ */
+export function summarizeBrief(project: Project): {
+  filled: number;
+  total: number;
+  missing: string[];
+} {
+  const form = conceptFormFromProject(project);
+  const missing = BRIEF_KEY_FIELDS.filter(([key]) => !form[key].trim()).map(
+    ([, label]) => label,
+  );
+  return {
+    filled: BRIEF_KEY_FIELDS.length - missing.length,
+    total: BRIEF_KEY_FIELDS.length,
+    missing,
+  };
+}
