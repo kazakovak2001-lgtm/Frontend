@@ -21,6 +21,7 @@ import {
 import { GENRES, TARGET_AUDIENCES } from "@/constants";
 import {
   buildConceptPatch,
+  applyDesignPatch,
   buildMapPatch,
   conceptFormFromProject,
   mapFormFromProject,
@@ -260,12 +261,22 @@ function useWindowController(
 
 function useSaveFlow(
   onSave: (patch: Partial<Project>) => Promise<void>,
-): [SaveState, (patch: Partial<Project>) => Promise<boolean>, () => void] {
+): [
+  SaveState,
+  (patch: Partial<Project>) => Promise<boolean>,
+  () => void,
+  { pending: Partial<Project>[]; settled: () => Promise<boolean> },
+] {
   const [state, setState] = useState<SaveState>({ status: "idle" });
   // Saves of one window run strictly one after another, so the request that
   // is persisted last is always the last one submitted.
-  const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
+  // Patches submitted but not yet persisted. Forms are diffed against the
+  // project plus these, so a value restored while a save is pending is still
+  // sent instead of being treated as unchanged.
+  const [pending, setPending] = useState<Partial<Project>[]>([]);
   const save = (patch: Partial<Project>) => {
+    setPending((current) => [...current, patch]);
     const run = queue.current.then(async () => {
       setState({ status: "saving" });
       try {
@@ -278,12 +289,19 @@ function useSaveFlow(
           message: error instanceof Error ? error.message : "Save failed",
         });
         return false;
+      } finally {
+        setPending((current) => current.filter((item) => item !== patch));
       }
     });
     queue.current = run;
     return run;
   };
-  return [state, save, () => setState({ status: "idle" })];
+  return [
+    state,
+    save,
+    () => setState({ status: "idle" }),
+    { pending, settled: () => queue.current },
+  ];
 }
 
 export function GameConceptWindow({
@@ -299,7 +317,9 @@ export function GameConceptWindow({
 }) {
   const [form, setForm] = useProjectForm(project, conceptFormFromProject);
   const [errors, setErrors] = useState<FormErrors<GameConceptForm>>({});
-  const [state, save, resetState] = useSaveFlow(onSave);
+  const [state, save, resetState, inFlight] = useSaveFlow(onSave);
+  // What the backend will hold once saves already submitted have finished.
+  const saved = inFlight.pending.reduce(applyDesignPatch, project);
 
   // Errors and save state reset only when a different project is opened; form
   // values follow refreshes through useProjectForm without discarding input.
@@ -321,12 +341,15 @@ export function GameConceptWindow({
     const found = validateConceptForm(form);
     setErrors(found);
     if (Object.keys(found).length) return false;
-    const patch = buildConceptPatch(project, form);
-    if (!patch) return true;
+    const patch = buildConceptPatch(saved, form);
+    // Nothing new to send: still wait for saves that are in flight.
+    if (!patch) return inFlight.settled();
     return save(patch);
   };
 
-  const dirty = buildConceptPatch(project, form) !== null;
+  // Unsaved until persisted: a save in flight does not count as stored yet.
+  const dirty =
+    buildConceptPatch(saved, form) !== null || inFlight.pending.length > 0;
   useWindowController(register, onDirtyChange, dirty, submit);
 
   return (
@@ -457,7 +480,8 @@ export function MapEnvironmentWindow({
 }) {
   const [form, setForm] = useProjectForm(project, mapFormFromProject);
   const [errors, setErrors] = useState<FormErrors<MapEnvironmentForm>>({});
-  const [state, save, resetState] = useSaveFlow(onSave);
+  const [state, save, resetState, inFlight] = useSaveFlow(onSave);
+  const saved = inFlight.pending.reduce(applyDesignPatch, project);
 
   useEffect(() => {
     setErrors({});
@@ -477,12 +501,13 @@ export function MapEnvironmentWindow({
     const found = validateMapForm(form);
     setErrors(found);
     if (Object.keys(found).length) return false;
-    const patch = buildMapPatch(project, form);
-    if (!patch) return true;
+    const patch = buildMapPatch(saved, form);
+    if (!patch) return inFlight.settled();
     return save(patch);
   };
 
-  const dirty = buildMapPatch(project, form) !== null;
+  const dirty =
+    buildMapPatch(saved, form) !== null || inFlight.pending.length > 0;
   useWindowController(register, onDirtyChange, dirty, submit);
 
   return (

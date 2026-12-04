@@ -344,3 +344,25 @@ export function buildMapPatch(
   }
   return Object.keys(section).length ? { mapEnvironment: section } : null;
 }
+
+/**
+ * The project as the backend will hold it once `patch` is persisted: top-level
+ * fields are replaced and the two design sections are merged key by key, the
+ * same way the backend applies them. Used to diff a form against saves that
+ * are still in flight.
+ */
+export function applyDesignPatch(
+  project: Project,
+  patch: Partial<Project>,
+): Project {
+  return {
+    ...project,
+    ...patch,
+    gameConcept: patch.gameConcept
+      ? { ...project.gameConcept, ...patch.gameConcept }
+      : project.gameConcept,
+    mapEnvironment: patch.mapEnvironment
+      ? { ...project.mapEnvironment, ...patch.mapEnvironment }
+      : project.mapEnvironment,
+  };
+}
