@@ -20,7 +20,11 @@ backend_health="$evidence_dir/backend-health.json"
 frontend_health="$evidence_dir/frontend-health.json"
 
 mkdir -p "$evidence_dir"
-node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
+# Verifier expectations must equal the manifest pins; the exported
+# INTEGRATION_FRONTEND_SHA is the checked-out HEAD, used only for image labels.
+manifest_frontend_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.stdout.write(pair.frontend.runtimeSha)" "$INTEGRATION_FRONTEND_DIR/config/integration/paired-release.json")"
+INTEGRATION_FRONTEND_SHA="$manifest_frontend_sha" \
+  node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
 
 docker rm --force "$frontend_container" "$backend_container" >/dev/null 2>&1 || true
 
