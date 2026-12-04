@@ -230,7 +230,7 @@ function HeroPromptBar() {
           onChange={(e) => setPrompt(e.target.value)}
           aria-label="Describe your game"
           placeholder="Describe your game… e.g. Mining simulator with pets"
-          className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm outline-none placeholder:text-muted-foreground"
+          className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-primary"
         />
         <Button
           type="submit"

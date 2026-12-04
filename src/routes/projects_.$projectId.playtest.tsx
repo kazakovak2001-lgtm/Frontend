@@ -1,15 +1,6 @@
 import { useCallback, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Code2,
-  FolderTree,
-  Globe2,
-  Play,
-  RotateCcw,
-  Square,
-  Zap,
-} from "lucide-react";
+import { ArrowLeft, Code2, FolderTree, Globe2, Play, Zap } from "lucide-react";
 import { toast } from "sonner";
 import { AppLayout } from "@/layouts/AppLayout";
 import { Button } from "@/components/ui/button";
@@ -149,16 +140,6 @@ function PlaytestPage() {
         <Button
           size="sm"
           variant="outline"
-          disabled={!busy}
-          onClick={() =>
-            push("info", "Stop requested (runs finish server-side).")
-          }
-        >
-          <Square className="mr-1 h-4 w-4" /> Stop
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
           disabled={busy}
           onClick={() =>
             void run("World simulation", () =>
@@ -166,8 +147,13 @@ function PlaytestPage() {
             )
           }
         >
-          <RotateCcw className="mr-1 h-4 w-4" /> Reset world
+          <Globe2 className="mr-1 h-4 w-4" /> Run world simulation
         </Button>
+        {busy && (
+          <p role="status" className="text-xs text-muted-foreground">
+            {running} in progress. Runs finish on the server.
+          </p>
+        )}
         <div className="ml-auto flex items-center gap-1 rounded-lg border border-border/60 p-0.5">
           {(
             [

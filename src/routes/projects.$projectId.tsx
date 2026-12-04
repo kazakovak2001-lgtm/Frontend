@@ -78,6 +78,8 @@ export const Route = createFileRoute("/projects/$projectId")({
   component: ProjectWorkspacePage,
 });
 
+const DESKTOP_CHAT_QUERY = "(min-width: 1280px)";
+
 function ProjectWorkspacePage() {
   const { projectId } = Route.useParams();
   const { stage, window: creationWindow } = Route.useSearch();
@@ -105,7 +107,7 @@ function ProjectWorkspacePage() {
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // The grid renders the pinned chat column only from `lg` up. Tracking the
+  // The grid renders the pinned chat column only from `xl` up. Tracking the
   // same breakpoint in JS lets exactly one ChatPanel instance exist at a
   // time (grid column or drawer), so conversation state never forks between
   // two mounted instances and a breakpoint switch remounts the panel, which
@@ -113,7 +115,7 @@ function ProjectWorkspacePage() {
   const [isDesktopViewport, setIsDesktopViewport] = useState(
     () =>
       typeof window === "undefined" ||
-      window.matchMedia("(min-width: 1280px)").matches,
+      window.matchMedia(DESKTOP_CHAT_QUERY).matches,
   );
   const pendingStartRef = useRef<string | undefined>(undefined);
   const activeRun = runs[projectId];
@@ -148,7 +150,7 @@ function ProjectWorkspacePage() {
   }, [projectId]);
 
   useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1024px)");
+    const mql = window.matchMedia(DESKTOP_CHAT_QUERY);
     const onChange = () => setIsDesktopViewport(mql.matches);
     mql.addEventListener("change", onChange);
     setIsDesktopViewport(mql.matches);
@@ -533,7 +535,7 @@ function ProjectWorkspacePage() {
               <ArrowLeft className="mr-1 h-4 w-4" /> Back
             </Link>
           </Button>
-          {/* Mobile chat button — visible below lg where the grid has no chat column */}
+          {/* Mobile chat button — visible below xl where the grid has no chat column */}
           <Button
             variant="ghost"
             size="icon"
@@ -637,7 +639,10 @@ function ProjectWorkspacePage() {
           and Escape closing; the built-in Sheet close button is top-right.
           The drawer is mounted only while open so its ChatPanel and the
           grid-column ChatPanel never coexist. */}
-      <Sheet open={mobileChatOpen} onOpenChange={setMobileChatOpen}>
+      <Sheet
+        open={!isDesktopViewport && mobileChatOpen}
+        onOpenChange={setMobileChatOpen}
+      >
         <SheetContent
           className="flex w-full max-w-sm flex-col gap-0 p-0"
           side="right"
@@ -646,7 +651,7 @@ function ProjectWorkspacePage() {
             <SheetTitle className="font-semibold">AI Co-pilot</SheetTitle>
           </div>
           <div className="min-h-0 flex-1 p-3">
-            {mobileChatOpen && (
+            {!isDesktopViewport && mobileChatOpen && (
               <ChatPanel
                 project={project}
                 className="h-full border-0 bg-transparent"

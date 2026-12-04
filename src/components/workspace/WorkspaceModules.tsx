@@ -33,7 +33,6 @@ import {
   ModuleResultStatus,
   WorkspaceModuleResult,
 } from "@/components/workspace/WorkspaceModuleResult";
-import { QualityScorecard } from "@/components/workspace/QualityScorecard";
 import {
   getWorkspaceModuleKeys,
   WORKSPACE_MODULE_KEYS,
@@ -663,7 +662,6 @@ export function WorkspaceModules({
             actions={tool.actions}
             content={tool.content}
             wide={tool.wide}
-            stage={stage}
           />
         ))}
     </div>
@@ -678,7 +676,6 @@ function ModuleCard({
   actions,
   content,
   wide = false,
-  stage,
 }: {
   icon: ReactNode;
   title: string;
@@ -687,13 +684,7 @@ function ModuleCard({
   actions: ReactNode;
   content?: ReactNode;
   wide?: boolean;
-  stage?: WorkspaceStage;
 }) {
-  // In validate stage, quality module uses QualityScorecard for better visualization
-  const isQualityModule = title === "Playtest & Evaluation";
-  const moduleStage = mapUIStageToModuleStage(stage);
-  const useQualityScorecard = isQualityModule && moduleStage === "validate";
-
   return (
     <Card
       className={`space-y-4 border-border/60 bg-card/50 p-5 ${wide ? "lg:col-span-2" : ""}`}
@@ -711,7 +702,7 @@ function ModuleCard({
         <ModuleResultStatus
           loading={state.loading}
           error={state.error}
-          hasData={state.data !== undefined && !useQualityScorecard}
+          hasData={state.data !== undefined}
         />
       </div>
       {state.error && (
@@ -719,26 +710,7 @@ function ModuleCard({
           {state.error}
         </p>
       )}
-      {state.data !== undefined &&
-        useQualityScorecard &&
-        typeof state.data === "object" &&
-        state.data !== null && (
-          <QualityScorecard
-            quality={
-              state.data as {
-                score?: number;
-                economyHealth?: number;
-                economyIssues?: string[];
-                securitySafe?: boolean;
-                securityIssues?: string[];
-                securityScore?: number;
-              }
-            }
-          />
-        )}
-      {state.data !== undefined && !useQualityScorecard && (
-        <WorkspaceModuleResult data={state.data} />
-      )}
+      {state.data !== undefined && <WorkspaceModuleResult data={state.data} />}
       {content}
       <div className="flex flex-wrap gap-2">{actions}</div>
     </Card>

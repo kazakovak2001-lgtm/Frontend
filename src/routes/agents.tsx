@@ -307,6 +307,13 @@ function AgentsPage() {
 
           return <AgentCard key={stage.id} agent={displayAgent} />;
         })}
+        {agents
+          .filter(
+            (agent) => !PIPELINE_STAGES.some((stage) => stage.id === agent.id),
+          )
+          .map((agent) => (
+            <AgentCard key={agent.id} agent={agent} />
+          ))}
       </div>
 
       <div className="mt-6 rounded-xl border border-cyan/30 bg-cyan/10 p-4 text-sm text-cyan">

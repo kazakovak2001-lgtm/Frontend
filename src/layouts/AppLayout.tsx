@@ -33,6 +33,7 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { describeRealtimeSnapshot } from "@/components/workspace/workspaceLogic";
 import { PageLoader } from "@/components/PageLoader";
+import type { ProjectDraftSearch } from "@/lib/projectDraftSearch";
 
 const NAV_ITEMS = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
@@ -42,7 +43,13 @@ const NAV_ITEMS = [
   { label: "Settings", to: "/settings", icon: SettingsIcon },
 ] as const;
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function SidebarContent({
+  compact = false,
+  onNavigate,
+}: {
+  compact?: boolean;
+  onNavigate?: () => void;
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { activeProjectId, snapshots } = useWorkspace();
   const live = activeProjectId ? snapshots[activeProjectId] : undefined;
@@ -50,7 +57,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-center">
-        <Logo />
+        <Logo showText={!compact} />
       </div>
       <nav className="flex-1 space-y-1 px-2.5 py-4">
         {NAV_ITEMS.map((item) => {
@@ -67,13 +74,17 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
               onClick={onNavigate}
               title={item.label}
               className={cn(
-                "flex items-center justify-center rounded-xl px-2.5 py-2 text-muted-foreground transition-all",
+                "flex items-center gap-2 rounded-xl px-2.5 py-2 text-muted-foreground transition-all lg:justify-center",
                 active
                   ? "bg-primary/15 text-primary shadow-glow"
                   : "hover:bg-accent hover:text-foreground",
               )}
             >
-              <item.icon className="h-[18px] w-[18px]" />
+              <item.icon
+                aria-hidden="true"
+                className="h-[18px] w-[18px] shrink-0"
+              />
+              <span className="lg:sr-only">{item.label}</span>
             </Link>
           );
         })}
@@ -82,20 +93,32 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
         <Badge
           variant="outline"
           className={cn(
-            "w-full justify-center text-xs",
+            "w-full justify-center text-xs lg:px-0 lg:py-1",
             live?.connected
               ? "border-success/30 bg-success/10 text-success"
               : "border-cyan/30 bg-cyan/10 text-cyan",
           )}
         >
-          {live?.connected ? "Connected" : "Ready"}
+          <span
+            className="hidden h-2 w-2 rounded-full bg-current lg:block"
+            aria-hidden="true"
+          />
+          <span className="lg:sr-only">
+            {live?.connected ? "Connected" : "Ready"}
+          </span>
         </Badge>
       </div>
     </div>
   );
 }
 
-export function AppLayout({ children }: { children: ReactNode }) {
+export function AppLayout({
+  children,
+  projectDraft,
+}: {
+  children: ReactNode;
+  projectDraft?: ProjectDraftSearch;
+}) {
   const [mobileOpen, setMobileOpen] = useState(false);
   const { user, logout, isAuthenticated, isLoading } = useAuth();
   const { projects } = useProjects();
@@ -140,9 +163,13 @@ export function AppLayout({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      void navigate({ to: "/login" });
+      void navigate({
+        to: "/login",
+        search: projectDraft ? { ...projectDraft, createProject: true } : {},
+        replace: Boolean(projectDraft),
+      });
     }
-  }, [isAuthenticated, isLoading, navigate]);
+  }, [isAuthenticated, isLoading, navigate, projectDraft]);
 
   if (isLoading || !isAuthenticated) {
     return <PageLoader label="Restoring your workspace…" />;
@@ -152,7 +179,7 @@ export function AppLayout({ children }: { children: ReactNode }) {
     <div className="min-h-screen w-full bg-background grid-bg">
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[60px] border-r border-border/60 bg-sidebar lg:block">
-        <SidebarContent />
+        <SidebarContent compact />
       </aside>
 
       {/* Mobile sidebar */}

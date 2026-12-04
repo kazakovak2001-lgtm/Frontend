@@ -20,24 +20,11 @@ import { toast } from "sonner";
 import type { Difficulty, GameGenre } from "@/types";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { backendApi } from "@/services/backendApi";
-
-const GAME_GENRE_OPTIONS = ["Simulator", "Tycoon", "Obby", "RPG"] as const;
+import { parseProjectDraftSearch } from "@/lib/projectDraftSearch";
 
 export const Route = createFileRoute("/projects/new")({
   head: () => ({ meta: [{ title: "New Project — Roblox AI Studio" }] }),
-  validateSearch: (
-    search: Record<string, unknown>,
-  ): { prompt?: string; genre?: GameGenre } => {
-    const result: { prompt?: string; genre?: GameGenre } = {};
-    if (typeof search.prompt === "string") result.prompt = search.prompt;
-    if (
-      typeof search.genre === "string" &&
-      (GAME_GENRE_OPTIONS as readonly string[]).includes(search.genre)
-    ) {
-      result.genre = search.genre as GameGenre;
-    }
-    return result;
-  },
+  validateSearch: parseProjectDraftSearch,
   component: NewProjectPage,
 });
 
@@ -116,7 +103,7 @@ function NewProjectPage() {
   };
 
   return (
-    <AppLayout>
+    <AppLayout projectDraft={search}>
       <PageHeader
         title="New Project"
         description="Describe your game and the AI pipeline will take it from here."
@@ -153,10 +140,11 @@ function NewProjectPage() {
             <div className="space-y-1.5">
               <Label>Genre</Label>
               <div className="flex flex-wrap gap-2">
-                {GAME_GENRE_OPTIONS.map((g) => (
+                {GENRES.map((g) => (
                   <button
                     key={g}
                     type="button"
+                    aria-pressed={genre === g}
                     className={`px-3 py-1 rounded-full text-sm font-medium transition-all ${
                       genre === g
                         ? "bg-primary/10 text-primary ring-2 ring-primary/20"
@@ -172,8 +160,9 @@ function NewProjectPage() {
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Game type</Label>
+                <Label htmlFor="game-type">Game type</Label>
                 <select
+                  id="game-type"
                   value={gameType}
                   onChange={(e) => setGameType(e.target.value)}
                   className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
@@ -186,8 +175,9 @@ function NewProjectPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label>Difficulty</Label>
+                <Label htmlFor="difficulty">Difficulty</Label>
                 <select
+                  id="difficulty"
                   value={difficulty}
                   onChange={(e) => setDifficulty(e.target.value as Difficulty)}
                   className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
@@ -203,8 +193,9 @@ function NewProjectPage() {
 
             <div className="grid gap-5 sm:grid-cols-2">
               <div className="space-y-1.5">
-                <Label>Players</Label>
+                <Label htmlFor="players">Players</Label>
                 <select
+                  id="players"
                   value={players}
                   onChange={(e) => setPlayers(e.target.value)}
                   className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
@@ -217,8 +208,9 @@ function NewProjectPage() {
                 </select>
               </div>
               <div className="space-y-1.5">
-                <Label>Target audience</Label>
+                <Label htmlFor="target-audience">Target audience</Label>
                 <select
+                  id="target-audience"
                   value={audience}
                   onChange={(e) => setAudience(e.target.value)}
                   className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
