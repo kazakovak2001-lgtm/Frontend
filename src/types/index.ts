@@ -134,3 +134,66 @@ export interface LogEntry {
   message: string;
   timestamp: string;
 }
+
+// ─── Custom Agent Types ────────────────────────────────────────────────
+
+export type PipelinePosition = "requirement" | "planning" | "design" | "architecture" | "generation" | "synthesis";
+
+export type AgentCapability =
+  | "chat"
+  | "code_generation"
+  | "code_analysis"
+  | "refactor"
+  | "debugging"
+  | "testing"
+  | "documentation"
+  | "custom_agent";
+
+export interface CustomAgentDefinition {
+  id: string;
+  name: string;
+  role: string;
+  promptTemplate?: string;
+  pipelinePosition?: PipelinePosition;
+  capabilities: AgentCapability[];
+  createdAt: string;
+  updatedAt: string;
+  createdBy: string;
+}
+
+export interface CreateCustomAgentInput {
+  name: string;
+  role: string;
+  promptTemplate?: string;
+  pipelinePosition?: PipelinePosition;
+  capabilities: AgentCapability[];
+}
+
+export interface UpdateCustomAgentInput {
+  name?: string;
+  role?: string;
+  promptTemplate?: string;
+  pipelinePosition?: PipelinePosition;
+  capabilities?: AgentCapability[];
+}
+
+export interface TierLimitsCheck {
+  allowed: boolean;
+  reason?: string;
+  currentCount?: number;
+  maxCustomAgents?: number;
+}
+
+export interface User {
+  id: string;
+  name: string;
+  email: string;
+  plan: "Free" | "Pro" | "Studio";
+  avatarUrl?: string;
+  teamId?: string;
+  teamRole?: TeamRole;
+  tierLimits?: {
+    maxCustomAgents: number;
+    features: string[];
+  };
+}

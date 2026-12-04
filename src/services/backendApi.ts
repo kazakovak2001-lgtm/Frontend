@@ -1,4 +1,4 @@
-import type { ChatMessage, Project, User, Team, TeamMember, TeamInvitation, TeamRole } from "@/types";
+import type { ChatMessage, Project, User, Team, TeamMember, TeamInvitation, TeamRole, CustomAgentDefinition, CreateCustomAgentInput, UpdateCustomAgentInput, TierLimitsCheck } from "@/types";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
 import {
@@ -1022,6 +1022,44 @@ export const backendApi = {
       await request(
         `/team/${encodeURIComponent(teamId)}`,
         { method: "DELETE" },
+      );
+    },
+  },
+
+  // ─── Custom Agents ───────────────────────────────────────────────────────
+
+  customAgents: {
+    async list() {
+      const data = await request<CustomAgentDefinition[]>("/platform/custom-agents");
+      return data;
+    },
+    async get(id: string) {
+      return request<CustomAgentDefinition>(
+        `/platform/custom-agents/${encodeURIComponent(id)}`
+      );
+    },
+    async create(input: CreateCustomAgentInput) {
+      return request<CustomAgentDefinition>(
+        "/platform/custom-agents",
+        json("POST", input)
+      );
+    },
+    async update(id: string, updates: UpdateCustomAgentInput) {
+      return request<CustomAgentDefinition>(
+        `/platform/custom-agents/${encodeURIComponent(id)}`,
+        json("PATCH", updates)
+      );
+    },
+    async delete(id: string) {
+      return request<{ deleted: boolean }>(
+        `/platform/custom-agents/${encodeURIComponent(id)}`,
+        { method: "DELETE" }
+      );
+    },
+    async checkLimits() {
+      // Backend endpoint uses userId from auth token as :id param
+      return request<TierLimitsCheck>(
+        `/platform/custom-agents/check-limits`
       );
     },
   },
