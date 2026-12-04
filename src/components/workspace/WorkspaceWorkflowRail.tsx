@@ -22,7 +22,10 @@ export const WORKSPACE_STAGES = [
 ] as const;
 
 export type WorkspaceStage = (typeof WORKSPACE_STAGES)[number];
-export type WorkspaceStageStatus = "ready" | "active" | "blocked" | "idle";
+// "ready" = the stage has produced its result; "available" = it can be started
+// but has not produced a result yet (shown as a number, never as a check mark).
+export type WorkspaceStageStatus =
+  "ready" | "available" | "active" | "blocked" | "idle";
 
 // Backend stage mapping for compatibility
 export function mapBackendStageToUI(stage: string): WorkspaceStage {

@@ -104,6 +104,61 @@ export function getWorkspaceModuleKeys(
 }
 
 /** Label of the Readiness tab in the side panel; the count is hidden at zero. */
+export type StageStatusValue =
+  "ready" | "available" | "active" | "blocked" | "idle";
+
+/**
+ * Per-stage status for the workflow stepper. "ready" means the stage has
+ * produced its result (a check mark); "available" means it can be started
+ * but has not produced one yet. Validation has no completion signal in the
+ * read model, so it is never reported as "ready".
+ */
+export function buildStageStatuses(input: {
+  activeStage: WorkspaceModuleStage;
+  isGenerating: boolean;
+  hasHistory: boolean;
+  readiness?: Pick<
+    WorkspaceDecisionContext["readiness"],
+    | "hasBlueprint"
+    | "hasExecution"
+    | "hasCompletedExecution"
+    | "canValidate"
+    | "studioConnected"
+  >;
+}): Record<WorkspaceModuleStage, StageStatusValue> {
+  const { activeStage, isGenerating, hasHistory, readiness } = input;
+  const active = (stage: WorkspaceModuleStage) => activeStage === stage;
+  return {
+    define: active("define")
+      ? "active"
+      : readiness?.hasBlueprint
+        ? "ready"
+        : "idle",
+    build: active("build")
+      ? "active"
+      : isGenerating
+        ? "active"
+        : readiness?.hasExecution
+          ? "ready"
+          : readiness?.hasBlueprint
+            ? "available"
+            : "blocked",
+    validate: active("validate")
+      ? "active"
+      : readiness?.canValidate
+        ? "available"
+        : "blocked",
+    export: active("export")
+      ? "active"
+      : readiness?.hasCompletedExecution
+        ? readiness.studioConnected
+          ? "ready"
+          : "available"
+        : "blocked",
+    operate: active("operate") ? "active" : hasHistory ? "available" : "idle",
+  };
+}
+
 export function formatReadinessTabLabel(blockerCount: number): string {
   return blockerCount > 0
     ? `Readiness & Blockers (${blockerCount})`

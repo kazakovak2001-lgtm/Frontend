@@ -11,7 +11,10 @@ import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRai
 import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
 import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
 import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
-import { buildWorkspaceBlockers } from "@/components/workspace/workspaceLogic";
+import {
+  buildStageStatuses,
+  buildWorkspaceBlockers,
+} from "@/components/workspace/workspaceLogic";
 import {
   isGameCreationWindow,
   type GameCreationWindow,
@@ -426,40 +429,13 @@ function ProjectWorkspacePage() {
     activeRun?.status === "starting" ||
     activeRun?.status === "generation_started";
   const readiness = workspaceData?.readiness;
-  const stageStatuses: Record<WorkspaceStage, WorkspaceStageStatus> = {
-    define:
-      activeStage === "define"
-        ? "active"
-        : readiness?.hasBlueprint
-          ? "ready"
-          : "idle",
-    build:
-      activeStage === "build"
-        ? "active"
-        : isGenerating
-          ? "active"
-          : readiness?.hasExecution
-            ? "ready"
-            : readiness?.hasBlueprint
-              ? "idle"
-              : "blocked",
-    validate:
-      activeStage === "validate"
-        ? "active"
-        : readiness?.canValidate
-          ? "ready"
-          : "blocked",
-    export:
-      activeStage === "export"
-        ? "active"
-        : readiness?.hasCompletedExecution
-          ? readiness.studioConnected
-            ? "ready"
-            : "idle"
-          : "blocked",
-    operate:
-      activeStage === "operate" ? "active" : history.length ? "ready" : "idle",
-  };
+  const stageStatuses: Record<WorkspaceStage, WorkspaceStageStatus> =
+    buildStageStatuses({
+      activeStage,
+      isGenerating,
+      hasHistory: history.length > 0,
+      readiness,
+    });
 
   return (
     <AppLayout variant="workspace">
