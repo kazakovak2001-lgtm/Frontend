@@ -160,7 +160,7 @@ function NewProjectPage() {
             </div>
 
             <div className="space-y-1.5">
-              <Label>Project name</Label>
+              <Label htmlFor="name">Project name</Label>
               <Input
                 id="name"
                 placeholder="e.g. Mining Simulator"
