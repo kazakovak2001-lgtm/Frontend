@@ -121,7 +121,8 @@ const cases = [
     stage: "define",
     stageHeading: "Define the project",
     expectedToolHeading: "Definition intelligence",
-    toolsInDock: true,
+    // Define tools live in the side panel's "Improve brief" tab from xl up.
+    sideTab: "Improve brief",
     workflowRows: 1,
     contextPlacement: "side",
   },
@@ -230,6 +231,9 @@ async function inspectViewport(browserInstance, testCase) {
       .getByRole("heading", { name: project.name })
       .waitFor({ timeout: 45_000 });
     await page.getByRole("heading", { name: testCase.stageHeading }).waitFor();
+    if (testCase.sideTab) {
+      await page.getByRole("tab", { name: testCase.sideTab }).click();
+    }
     if (testCase.toolsInDock) {
       // Technical tools live in a collapsed bottom dock; open it first.
       await page.getByTestId("workspace-dev-dock-toggle").click();

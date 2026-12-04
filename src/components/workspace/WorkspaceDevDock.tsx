@@ -36,7 +36,8 @@ export function WorkspaceDevDock({
 }) {
   const [open, setOpen] = useState(false);
   const panelId = useId();
-  const tools = WORKSPACE_STAGE_TOOLS[stage];
+  // Define tools live in the side panel ("Improve brief"), not in the dock.
+  const tools = stage === "define" ? undefined : WORKSPACE_STAGE_TOOLS[stage];
   const latest = logs[logs.length - 1];
 
   return (

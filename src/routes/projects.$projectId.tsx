@@ -14,6 +14,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
 import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
+import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
 import { type DesignDraft } from "@/components/workspace/GameCreationWindows";
 import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
 import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
@@ -565,6 +566,10 @@ function ProjectWorkspacePage() {
           <WorkspaceSidePanel
             project={project}
             chatPinned={isDesktopViewport}
+            stage={activeStage}
+            briefTools={
+              <WorkspaceModules project={project} stage="define" compact />
+            }
             blockerCount={buildWorkspaceBlockers(workspaceData).length}
             rail={
               <WorkspaceContextRail
