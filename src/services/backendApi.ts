@@ -1,4 +1,4 @@
-import type { ChatMessage, Project, User } from "@/types";
+import type { ChatMessage, Project, User, Team, TeamMember, TeamInvitation, TeamRole } from "@/types";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
 import {
@@ -253,6 +253,49 @@ function toFrontendUser(raw: JsonRecord): User {
           ? "Studio"
           : "Free",
     avatarUrl: typeof raw.avatarUrl === "string" ? raw.avatarUrl : undefined,
+  };
+}
+
+function toFrontendTeam(raw: JsonRecord): Team {
+  return {
+    id: String(raw.id),
+    name: String(raw.name),
+    slug: String(raw.slug),
+    description: typeof raw.description === "string" ? raw.description : undefined,
+    ownerId: String(raw.ownerId),
+    plan:
+      String(raw.plan ?? raw.tier ?? "free").toLowerCase() === "studio"
+        ? "Studio"
+        : String(raw.plan ?? raw.tier ?? "free").toLowerCase() === "pro"
+          ? "Pro"
+          : "Free",
+    createdAt: String(raw.createdAt),
+    updatedAt: String(raw.updatedAt),
+  };
+}
+
+function toFrontendMembership(raw: JsonRecord): TeamMember {
+  return {
+    id: String(raw.id),
+    teamId: String(raw.teamId),
+    userId: String(raw.userId),
+    user: toFrontendUser(raw.user as JsonRecord),
+    role: String(raw.role) as TeamRole,
+    joinedAt: String(raw.joinedAt),
+  };
+}
+
+function toFrontendInvitation(raw: JsonRecord): TeamInvitation {
+  return {
+    id: String(raw.id),
+    teamId: String(raw.teamId),
+    team: toFrontendTeam(raw.team as JsonRecord),
+    email: String(raw.email),
+    role: String(raw.role) as TeamRole,
+    invitedBy: toFrontendUser(raw.invitedBy as JsonRecord),
+    invitedAt: String(raw.invitedAt),
+    expiresAt: String(raw.expiresAt),
+    status: String(raw.status) as TeamInvitation["status"],
   };
 }
 
@@ -894,6 +937,92 @@ export const backendApi = {
         request(`/chat/conversation/${encodeURIComponent(conversationId)}`, {
           method: "DELETE",
         }),
+    },
+  },
+
+  team: {
+    async getCurrent() {
+      return request<JsonRecord>("/team/current").then((data) => ({
+        team: data.team ? toFrontendTeam(data.team as JsonRecord) : null,
+        membership: data.membership ? toFrontendMembership(data.membership as JsonRecord) : null,
+      }));
+    },
+    async create(input: { name: string; description?: string }) {
+      return toFrontendTeam(await request<JsonRecord>("/team", json("POST", input)));
+    },
+    async update(teamId: string, patch: Partial<Team>) {
+      return toFrontendTeam(
+        await request<JsonRecord>(
+          `/team/${encodeURIComponent(teamId)}`,
+          json("PATCH", patch),
+        ),
+      );
+    },
+    async members(teamId: string) {
+      const data = await request<JsonRecord[]>(
+        `/team/${encodeURIComponent(teamId)}/members`,
+      );
+      return data.map(toFrontendMembership);
+    },
+    async invite(teamId: string, input: { email: string; role: TeamRole }) {
+      return toFrontendInvitation(
+        await request<JsonRecord>(
+          `/team/${encodeURIComponent(teamId)}/invitations`,
+          json("POST", input),
+        ),
+      );
+    },
+    async removeMember(teamId: string, userId: string) {
+      await request(
+        `/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+        { method: "DELETE" },
+      );
+    },
+    async updateMemberRole(teamId: string, userId: string, role: TeamRole) {
+      return toFrontendMembership(
+        await request<JsonRecord>(
+          `/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+          json("PATCH", { role }),
+        ),
+      );
+    },
+    async invitations(teamId: string) {
+      const data = await request<JsonRecord[]>(
+        `/team/${encodeURIComponent(teamId)}/invitations`,
+      );
+      return data.map(toFrontendInvitation);
+    },
+    async cancelInvitation(teamId: string, invitationId: string) {
+      await request(
+        `/team/${encodeURIComponent(teamId)}/invitations/${encodeURIComponent(invitationId)}`,
+        { method: "DELETE" },
+      );
+    },
+    async acceptInvitation(invitationId: string) {
+      return toFrontendMembership(
+        await request<JsonRecord>(
+          `/team/invitations/${encodeURIComponent(invitationId)}/accept`,
+          { method: "POST" },
+        ),
+      );
+    },
+    async declineInvitation(invitationId: string) {
+      await request(
+        `/team/invitations/${encodeURIComponent(invitationId)}/decline`,
+        { method: "POST" },
+      );
+    },
+    async leaveTeam(teamId: string) {
+      await request(
+        `/team/${encodeURIComponent(teamId)}/leave`,
+        { method: "POST" },
+      );
+    },
+    async deleteTeam(teamId: string) {
+      await request(
+        `/team/${encodeURIComponent(teamId)}`,
+        { method: "DELETE" },
+      );
     },
   },
 };

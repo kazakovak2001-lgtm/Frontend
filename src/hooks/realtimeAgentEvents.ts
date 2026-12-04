@@ -94,6 +94,9 @@ function mapGenerationEvent(type: string): string | null {
   if (type === "pipeline.started") return "generation.started";
   if (type === "pipeline.completed") return "generation.completed";
   if (type === "pipeline.failed") return "generation.failed";
+  // pipeline.preview.completed is a terminal state for preview runs
+  // (preview_completed status with productionCompleted: false)
+  if (type === "pipeline.preview.completed") return "generation.completed";
   return null;
 }
 

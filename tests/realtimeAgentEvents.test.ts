@@ -42,6 +42,13 @@ test("an unresolved/unrecognized event type does not create a synthetic terminal
   assert.equal(patch, undefined);
 });
 
+test("pipeline.preview.completed maps to generation.completed (terminal preview state)", () => {
+  const patch = reduceRealtimeSnapshotPatch("pipeline.preview.completed", {
+    pipelineId: "preview-123",
+  });
+  assert.deepEqual(patch, { status: "completed", progress: 100 });
+});
+
 test("stale/unrecognized event data never turns into 'completed' or 'failed'", () => {
   for (const type of ["heartbeat", "log", "", "project:joined"]) {
     const patch = reduceRealtimeSnapshotPatch(type, {});

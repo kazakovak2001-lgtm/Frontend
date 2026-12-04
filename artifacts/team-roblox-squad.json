@@ -1,0 +1,172 @@
+{
+  "format": "agentsroom-team",
+  "team": {
+    "name": "Roblox Frontend AI Squad",
+    "description": "9-rolovi tím pro Roblox AI Studio Frontend: Chief 0, Product Analyst, Software Architect (F1+F3), UX/UI Designer, Frontend Engineer, Backend Integration, QA Engineer, Security Engineer, Independent Code Reviewer, Chief 7. Paralelní fan-out FÁZE 1/4/5. Read-only na všech analytických/review nodích.",
+    "maxCycles": 5,
+    "mode": "messaging",
+    "routing": "open",
+    "scope": "project",
+    "nodes": [
+      {
+        "id": "start",
+        "kind": "start",
+        "position": {"x": 40, "y": 200}
+      },
+      {
+        "id": "phase0-coord",
+        "kind": "agent",
+        "role": "custom",
+        "customName": "Chief of Staff (FÁZE 0)",
+        "readOnly": true,
+        "extraAgent": {"slug": "agents-orchestrator", "source": "agency"},
+        "position": {"x": 360, "y": 200},
+        "stepInstructions": "Chief of Staff / Team Lead — FÁZE 0 (Koordinace). Cti {{ticket.title}} a {{ticket.description}}. Priprav plán: rozlož odpovědnost mezi agenty, definuj kontrolní body (které kontroly jsou povinné, které blokují přechod do další fáze). Vytvoř shared context: co je už hotové, kde je kód, jaké jsou omezení, jak se commítuje. NAPIŠ KÓD. Když hotovo — team_complete_step() s featureSummary (plán, odpovědnost, kontrolní body) a flagem {phase0Done: true}."
+      },
+      {
+        "id": "phase1-analyst",
+        "kind": "agent",
+        "role": "pm",
+        "customName": "Product Analyst (FÁZE 1)",
+        "readOnly": true,
+        "position": {"x": 680, "y": 80},
+        "stepInstructions": "Product Analyst / Requirements Engineer — FÁZE 1 (Analýza). Cti kód, specifikaci, roadmap a výsledky Chief of Staff (fáze 0). Vytvoř kompletní katalog funkcí: co je implementováno, co chybí, co je nehotové. Urč priority a produktové požadavky. NAPIŠ KÓD. Když hotovo — team_complete_step() s featureSummary (seznam funkcí, nedokončené, priority, požadavky) a flagem {phase1AnalysisDone: true}."
+      },
+      {
+        "id": "phase1-architect",
+        "kind": "agent",
+        "role": "custom",
+        "customName": "Software Architect (FÁZE 1)",
+        "readOnly": true,
+        "extraAgent": {"slug": "engineering-backend-architect", "source": "agency"},
+        "position": {"x": 680, "y": 320},
+        "stepInstructions": "Software Architect — FÁZE 1 (Analýza, paralelně s Product Analyst). Cti kód, výsledky Chief of Staff a Product Analyst. Analyzuj architekturu Frontend: komponenty, API, integrační závislosti, vztah Frontend↔Backend. Urč technická rozhodnutí a strukturu projektu. NAPIŠ KÓD. Když hotovo — team_complete_step() s featureSummary (architektonická analýza, komponenty, API, integrace) a flagem {phase1ArchitectDone: true}."
+      },
+      {
+        "id": "phase2-uxui",
+        "kind": "agent",
+        "role": "custom",
+        "customName": "UX/UI Designer (FÁZE 2)",
+        "readOnly": true,
+        "extraAgent": {"slug": "design-ui-designer", "source": "agency"},
+        "position": {"x": 1000, "y": 200},
+        "stepInstructions": "UX/UI Designer — FÁZE 2 (Design). Cti výsledky Product Analyst a Software Architect (fáze 1). Na jejich základě vytvoř: uživatelské rozhraní, design systém (barvy, typografie, tokeny), navigaci, obrazovky, komponenty, uživatelské scénáře, responzivitu. NAPIŠ KÓD. Když hotovo — team_complete_step() s featureSummary (design systém, obrazovky, komponenty, scénáře, respozitivita) a flagem {phase2DesignDone: true}."
+      },
+      {
+        "id": "phase3-architect",
+        "kind": "agent",
+        "role": "custom",
+        "customName": "Software Architect (FÁZE 3)",
+        "readOnly": true,
+        "extraAgent": {"slug": "engineering-backend-architect", "source": "agency"},
+        "position": {"x": 1320, "y": 200},
+        "stepInstructions": "Software Architect — FÁZE 3 (Architektonická kontrola). Cti výsledky UX/UI Designer (fáze 2) a vlastní analýzu fáze 1. Schválej design a připrav technický implementační plán: jak se bude realizovat schválený design, které soubory/komponenty, struktura kódu, pořadí provádění. NAPIŠ KÓD. Když hotovo — team_complete_step() s featureSummary (implementační plán, struktura souborů, pořadí) a flagem {phase3PlanDone: true}."
+      },
+      {
+        "id": "phase4-frontend",
+        "kind": "agent",
+        "role": "frontend",
+        "customName": "Frontend Engineer (FÁZE 4)",
+        "readOnly": false,
+        "position": {"x": 1640, "y": 80},
+        "stepInstructions": "Frontend Engineer — FÁZE 4 (Implementace, paralelně s Backend Integration). Cti výsledky UX/UI Designer a Software Architect (fáze 3). Implementuj schválený design: rozhraní, komponenty, navigaci, uživatelské scénáře. Zachovej existující funkce (neložit to, co funguje). Dříkej konvencím projektu a poznámkám z paměti (C:\\Users\\akaza\\.agentsroom\\assistant\\.agentsroom\\memory\\INDEX.md). Když hotovo — team_complete_step() s featureSummary (co implementováno, které soubory, jak ověřit) a flagem {phase4FrontendDone: true}."
+      },
+      {
+        "id": "phase4-backend",
+        "kind": "agent",
+        "role": "backend",
+        "customName": "Backend Integration Engineer (FÁZE 4)",
+        "readOnly": false,
+        "position": {"x": 1640, "y": 320},
+        "stepInstructions": "Backend Integration Engineer — FÁZE 4 (Integrace, paralelně s Frontend). Cti výsledky UX/UI Designer, Software Architect (fáze 3) a Frontend Engineer (fáze 4). Pracuj POUZE ve Frontend repozitáři: zkontroluj API a datové kontrakty, auth, realtime komunikaci. Vypusť problémy integrace; při nutnosti uprav integrační vrstvu ve Frontend. NIKDY nevolej samostatné Backend repozitář. Když hotovo — team_complete_step() s featureSummary (které endpointy, problémy integrace, co upraveno ve Frontend) a flagem {phase4BackendDone: true}."
+      },
+      {
+        "id": "phase5-qa",
+        "kind": "agent",
+        "role": "qa",
+        "customName": "QA Engineer / Playwright Tester (FÁZE 5)",
+        "readOnly": true,
+        "position": {"x": 1960, "y": 80},
+        "stepInstructions": "QA Engineer / Playwright Tester — FÁZE 5 (Kontrola, paralelně se Security). Cti výsledky Frontend Engineer a Backend Integration Engineer (fáze 4). Zkontroluj: funkčnost aplikace, automatické testy (Playwright), responzivitu rozhraní. Vypusť chyby a regrese. NEROZDĚL — POUZE POPISUJ. Když hotovo — team_complete_step() s featureSummary (co testováno, bugy, regrese, Playwright výsledky, responzivita) a flagem {phase5QaPassed: true} pokud je OK, {phase5QaPassed: false} pokud jsou problémy."
+      },
+      {
+        "id": "phase5-security",
+        "kind": "agent",
+        "role": "security",
+        "customName": "Security Engineer (FÁZE 5)",
+        "readOnly": true,
+        "position": {"x": 1960, "y": 320},
+        "stepInstructions": "Security Engineer — FÁZE 5 (Bezpečnost, paralelně s QA). Cti výsledky Frontend Engineer a Backend Integration Engineer (fáze 4). Zkontroluj: auth, authorization, ochrana dat, API, obecné zranitelnosti. Vypusť bezpečnostní rizika, navrh oprav (NEROZDĚL — POUZE POPISUJ). Když hotovo — team_complete_step() s featureSummary (nalezené zranitelnosti, jejich kritičnost, navržené opravy) a flagem {phase5SecurityPassed: true} pokud je bezpečné, {phase5SecurityPassed: false} pokud jsou problémy."
+      },
+      {
+        "id": "phase6-reviewer",
+        "kind": "agent",
+        "role": "custom",
+        "customName": "Independent Code Reviewer (FÁZE 6)",
+        "readOnly": true,
+        "extraAgent": {"slug": "engineering-code-reviewer", "source": "agency"},
+        "position": {"x": 2280, "y": 200},
+        "stepInstructions": "Independent Code Reviewer — FÁZE 6 (Nezávislá kontrola). Cti výsledky všech předchozích agentů (Frontend, Backend, QA, Security). Nezávisle zkontroluj implementaci: kvalita kódu a architektura, shoda s technickými zadáními, připravenost k výstupu. NEROZDĚL — POUZE RECENZE. Když hotovo — team_complete_step() s featureSummary (celkové hodnocení, nevyřešené problémy, připravenost k release) a flagem {phase6ReviewPassed: true} pokud připraveno, {phase6ReviewPassed: false} pokud není."
+      },
+      {
+        "id": "phase7-close",
+        "kind": "agent",
+        "role": "custom",
+        "customName": "Chief of Staff (FÁZE 7)",
+        "readOnly": true,
+        "extraAgent": {"slug": "agents-orchestrator", "source": "agency"},
+        "position": {"x": 2600, "y": 200},
+        "stepInstructions": "Chief of Staff / Team Lead — FÁZE 7 (Uzavření). Cti závěrečné zprávy od Independent Code Reviewer, QA a Security. Vytvoř jednu závěrečnou zprávu: co hotovo, nevyřešené problémy, rizika, doporučení. Urč konečný stav projektu. Když hotovo — team_complete_step() s featureSummary (stav projektu, nevyřešené problémy, rizika, doporučení) a flagem {projectStatus: \"released\" | \"needsWork\" | \"blocked\"}."
+      },
+      {
+        "id": "end",
+        "kind": "end",
+        "label": "Hotovo",
+        "position": {"x": 2920, "y": 200}
+      }
+    ],
+    "edges": [
+      {"from": "start", "to": "phase0-coord"},
+      {"from": "phase0-coord", "to": "phase1-analyst", "label": "FÁZE 1: paralelně"},
+      {"from": "phase0-coord", "to": "phase1-architect"},
+      {"from": "phase1-analyst", "to": "phase2-uxui"},
+      {"from": "phase1-architect", "to": "phase2-uxui"},
+      {"from": "phase2-uxui", "to": "phase3-architect"},
+      {"from": "phase3-architect", "to": "phase4-frontend"},
+      {"from": "phase3-architect", "to": "phase4-backend"},
+      {"from": "phase4-frontend", "to": "phase5-qa"},
+      {"from": "phase4-frontend", "to": "phase5-security"},
+      {"from": "phase4-backend", "to": "phase5-qa"},
+      {"from": "phase4-backend", "to": "phase5-security"},
+      {"from": "phase5-qa", "to": "phase6-reviewer"},
+      {"from": "phase5-security", "to": "phase6-reviewer"},
+      {"from": "phase6-reviewer", "to": "phase7-close"},
+      {"from": "phase7-close", "to": "end"}
+    ]
+  },
+  "notes": {
+    "bugTicket": "7272db12-ce3a-4582-9235-5dbba39b6e47",
+    "targetProject": "proj-1796250551609-exnjpx",
+    "howToImport": "Otevři desktop → frontend project → Teams panel → Import (nebo New team a přejdi pole z tohoto JSONu). Až bude bug opraven, teams_save({scope:'project'}) bude fungovat a tento soubor nebude potřeba.",
+    "rolesAddress": {
+      "phase0-coord": "agents-orchestrator",
+      "phase1-analyst": "pm",
+      "phase1-architect": "engineering-backend-architect",
+      "phase2-uxui": "design-ui-designer",
+      "phase3-architect": "engineering-backend-architect-2",
+      "phase4-frontend": "frontend",
+      "phase4-backend": "backend",
+      "phase5-qa": "qa",
+      "phase5-security": "security",
+      "phase6-reviewer": "engineering-code-reviewer",
+      "phase7-close": "agents-orchestrator-2"
+    },
+    "readOnlyOnAllJudges": [
+      "phase0-coord", "phase1-analyst", "phase1-architect",
+      "phase2-uxui", "phase3-architect",
+      "phase5-qa", "phase5-security", "phase6-reviewer", "phase7-close"
+    ],
+    "writeAccessOnly": ["phase4-frontend", "phase4-backend"],
+    "backendRepoUntouched": "phase4-backend je explicitly restricted na Frontend repozitář v stepInstructions"
+  }
+}

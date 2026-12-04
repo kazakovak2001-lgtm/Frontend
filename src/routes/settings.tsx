@@ -8,7 +8,9 @@ import {
   Lock,
   Shield,
   Trash2,
+  Users,
 } from "lucide-react";
+import { TeamSettings } from "@/components/settings/TeamSettings";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -233,6 +235,20 @@ function SettingsPage() {
             <Button disabled={saving} onClick={() => void savePreferences()}>
               Save preferences
             </Button>
+          </Card>
+
+          {/* Team */}
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
+              <div>
+                <h3 className="font-semibold">Team collaboration</h3>
+                <p className="text-sm text-muted-foreground">
+                  Invite teammates, manage roles and share projects (Studio plan).
+                </p>
+              </div>
+            </div>
+            <TeamSettings />
           </Card>
         </section>
 

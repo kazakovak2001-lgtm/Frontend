@@ -54,12 +54,48 @@ export interface Project {
   mapEnvironment?: MapEnvironmentConfig;
 }
 
+export type TeamRole = "owner" | "admin" | "member" | "viewer";
+
+export interface Team {
+  id: string;
+  name: string;
+  slug: string;
+  description?: string;
+  ownerId: string;
+  plan: "Free" | "Pro" | "Studio";
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TeamMember {
+  id: string;
+  teamId: string;
+  userId: string;
+  user: User;
+  role: TeamRole;
+  joinedAt: string;
+}
+
+export interface TeamInvitation {
+  id: string;
+  teamId: string;
+  team: Team;
+  email: string;
+  role: TeamRole;
+  invitedBy: User;
+  invitedAt: string;
+  expiresAt: string;
+  status: "pending" | "accepted" | "declined" | "expired";
+}
+
 export interface User {
   id: string;
   name: string;
   email: string;
   plan: "Free" | "Pro" | "Studio";
   avatarUrl?: string;
+  teamId?: string;
+  teamRole?: TeamRole;
 }
 
 export type AgentStatus =
