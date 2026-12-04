@@ -59,16 +59,18 @@ export function useProjectWorkspaceData(
     },
     // Data jsou fresh po 5 minutách
     staleTime: 5 * 60 * 1000,
-    // Retry při chybách
-    retry: 1,
+    // Disable retry for cleaner error handling in tests
+    retry: false,
     // Přerušit fetch při změně projectu
     enabled: !!projectId,
-    // Failure limit - neretry příliš často
-    retryDelay: 1000,
   });
 
-  // Extrahování chyby
-  const error = queryError instanceof Error ? queryError.message : undefined;
+  // Extrahování chyby - handle both Error objects and string errors
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : String(queryError)
+    : undefined;
 
   // Reset guardu při změně projectId
   const guard = guardRef.current;

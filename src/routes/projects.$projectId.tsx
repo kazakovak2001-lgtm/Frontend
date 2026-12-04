@@ -15,6 +15,7 @@ import { CopilotPanel } from "@/components/chat/CopilotPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
 import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
+import { WorkspaceNavigation } from "@/components/workspace/WorkspaceNavigation";
 import { type DesignDraft } from "@/components/workspace/GameCreationWindows";
 import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
 import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
@@ -511,7 +512,17 @@ function ProjectWorkspacePage() {
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="flex min-h-0 flex-1 xl:grid xl:grid-cols-[60px_minmax(0,1fr)_380px]">
+        {/* Levý navigátor - 60px */}
+        <nav className="xl:block hidden border-r border-border/60 bg-sidebar">
+          <WorkspaceNavigation
+            projectName={project.name}
+            activeStage={activeStage}
+            onStageChange={(nextStage) => void selectStage(nextStage)}
+          />
+        </nav>
+
+        {/* Hlavní plátno */}
         <div className="flex min-w-0 flex-col xl:min-h-0">
           <div
             data-workspace-main
@@ -564,6 +575,7 @@ function ProjectWorkspacePage() {
           />
         </div>
 
+        {/* Pravý AI Co-pilot panel - 380px */}
         <div className="border-t border-border/60 xl:min-h-0 xl:border-l xl:border-t-0">
           <WorkspaceSidePanel
             project={project}
