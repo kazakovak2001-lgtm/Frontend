@@ -7,7 +7,6 @@ import {
   Settings2,
 } from "lucide-react";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -106,7 +105,7 @@ export function WorkspaceStageCanvas({
       <StageSection
         id="define-stage-title"
         title="Define the project"
-        description="Clarify the game brief, inspect the persisted blueprint and continue the AI conversation."
+        description="Describe the game brief and save it. Use the AI Co-pilot to refine it, then continue to the next stage."
       >
         <div className="grid grid-cols-1 gap-6">
           <div className="space-y-6">
@@ -118,17 +117,7 @@ export function WorkspaceStageCanvas({
                   className="aspect-video w-full object-cover"
                 />
               </Card>
-            ) : (
-              <Card className="flex items-center justify-between gap-4 border-dashed border-border/60 bg-card/30 p-5">
-                <div>
-                  <p className="font-medium">No intro cover yet</p>
-                  <p className="text-sm text-muted-foreground">
-                    Generate and persist a cover for this project.
-                  </p>
-                </div>
-                <CoverGeneratorDialog project={project} />
-              </Card>
-            )}
+            ) : null}
 
             <GameCreationWindows
               project={project}
@@ -137,31 +126,39 @@ export function WorkspaceStageCanvas({
               onSave={onSaveDesign}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: "Game type", value: project.gameType },
-                { label: "Genre", value: project.genre },
-                { label: "Difficulty", value: project.difficulty },
-                { label: "Players", value: project.players },
-                { label: "Target audience", value: project.targetAudience },
-                { label: "Created", value: formatDate(project.createdAt) },
-                { label: "Updated", value: formatDate(project.updatedAt) },
-                {
-                  label: "Conversations",
-                  value: String(workspace?.conversations.length ?? 0),
-                },
-              ].map((item) => (
-                <Card
-                  key={item.label}
-                  className="border-border/60 bg-card/50 p-4"
-                >
-                  <p className="text-xs text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 truncate font-medium">
-                    {item.value || "Not set"}
-                  </p>
-                </Card>
-              ))}
-            </div>
+            <details className="group rounded-xl border border-border/60 bg-card/30">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium">
+                Project details
+                <span className="text-xs font-normal text-muted-foreground">
+                  Set when the project was created
+                </span>
+              </summary>
+              <div className="grid gap-4 p-4 pt-0 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: "Game type", value: project.gameType },
+                  { label: "Difficulty", value: project.difficulty },
+                  { label: "Players", value: project.players },
+                  { label: "Created", value: formatDate(project.createdAt) },
+                  { label: "Updated", value: formatDate(project.updatedAt) },
+                  {
+                    label: "Conversations",
+                    value: String(workspace?.conversations.length ?? 0),
+                  },
+                ].map((item) => (
+                  <Card
+                    key={item.label}
+                    className="border-border/60 bg-card/50 p-4"
+                  >
+                    <p className="text-xs text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className="mt-1 truncate font-medium">
+                      {item.value || "Not set"}
+                    </p>
+                  </Card>
+                ))}
+              </div>
+            </details>
 
             <Card className="border-border/60 bg-card/50 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -184,8 +181,7 @@ export function WorkspaceStageCanvas({
                 </Badge>
               </div>
               {manifest?.blueprint ? (
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                  <DataField label="Name" value={manifest.blueprint.name} />
+                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                   <DataField label="Status" value={manifest.blueprint.status} />
                   <DataField
                     label="Version"
