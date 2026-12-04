@@ -8,6 +8,7 @@ import {
   type ErrorComponentProps,
 } from "@tanstack/react-router";
 import { useEffect, type ReactNode } from "react";
+import { QueryClientProvider } from "@tanstack/react-query";
 
 import { Toaster } from "sonner";
 
@@ -16,6 +17,7 @@ import { reportLovableError } from "../lib/lovable-error-reporting";
 import { AuthProvider } from "@/contexts/AuthContext";
 import { ProjectsProvider } from "@/contexts/ProjectsContext";
 import { WorkspaceProvider } from "@/contexts/WorkspaceContext";
+import { queryClient } from "@/lib/queryClient";
 
 function NotFoundComponent() {
   return (
@@ -175,8 +177,10 @@ function RootComponent() {
     <AuthProvider>
       <ProjectsProvider>
         <WorkspaceProvider>
-          {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
-          <Outlet />
+          <QueryClientProvider client={queryClient}>
+            {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
+            <Outlet />
+          </QueryClientProvider>
           <Toaster position="top-right" richColors closeButton theme="dark" />
         </WorkspaceProvider>
       </ProjectsProvider>
