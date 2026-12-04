@@ -144,7 +144,8 @@ const cases = [
     stageHeading: "Integrate and export",
     expectedToolHeading: "Project Versioning",
     toolsInDock: true,
-    workflowRows: 5,
+    // Below sm the stepper is one row of chips; only the current stage is named.
+    workflowRows: 1,
     contextPlacement: "below",
   },
 ];

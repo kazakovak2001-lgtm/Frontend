@@ -98,21 +98,21 @@ export function WorkspaceWorkflowRail({
 }) {
   return (
     <nav aria-label="Project workflow" className="min-w-0">
-      <ol className="flex flex-col gap-1.5 rounded-2xl border border-border/60 bg-card/50 p-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1 sm:rounded-full">
+      <ol className="flex flex-wrap items-center gap-1 rounded-full border border-border/60 bg-card/50 p-1.5">
         {STAGES.map((stage, index) => {
           const status = statuses[stage.id] ?? "idle";
           const selected = activeStage === stage.id;
           const done = status === "ready" && !selected;
 
           return (
-            <li key={stage.id} className="sm:w-auto">
+            <li key={stage.id}>
               <button
                 type="button"
                 title={stage.description}
                 aria-current={selected ? "step" : undefined}
                 onClick={() => onStageChange(stage.id)}
                 className={cn(
-                  "flex w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors sm:w-auto",
+                  "flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-full border px-2 py-1.5 text-sm transition-colors sm:min-h-0 sm:min-w-0 sm:justify-start sm:px-3",
                   selected
                     ? "border-primary/50 bg-primary/15 text-foreground"
                     : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
@@ -132,7 +132,16 @@ export function WorkspaceWorkflowRail({
                 >
                   {done ? <Check className="h-3 w-3" /> : index + 1}
                 </span>
-                <span className="font-medium">{stage.label}</span>
+                {/* On narrow screens only the current stage shows its name; the others
+                    stay reachable as numbered chips so the stepper fits one row. */}
+                <span
+                  className={cn(
+                    "font-medium",
+                    !selected && "sr-only sm:not-sr-only",
+                  )}
+                >
+                  {stage.label}
+                </span>
                 <span className="sr-only">{status}</span>
               </button>
             </li>

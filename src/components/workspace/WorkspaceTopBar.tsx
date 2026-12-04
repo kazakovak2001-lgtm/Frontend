@@ -104,12 +104,12 @@ export function WorkspaceTopBar({
         {/* Below xl the pinned side panel is not a column, so chat opens a drawer. */}
         <Button
           variant="ghost"
-          size="icon"
+          size="sm"
           className="xl:hidden"
           onClick={onOpenChat}
           aria-label="Open AI Co-pilot"
         >
-          <MessageSquare className="h-5 w-5" />
+          <MessageSquare className="mr-1 h-4 w-4" /> Co-pilot
         </Button>
       </div>
     </header>
