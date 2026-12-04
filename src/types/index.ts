@@ -96,6 +96,10 @@ export interface User {
   avatarUrl?: string;
   teamId?: string;
   teamRole?: TeamRole;
+  tierLimits?: {
+    maxCustomAgents: number;
+    features: string[];
+  };
 }
 
 export type AgentStatus =
@@ -124,7 +128,19 @@ export interface ActivityItem {
   id: string;
   title: string;
   description: string;
-  type: "project" | "export" | "agent" | "billing";
+  type: "project" | "export" | "agent" | "billing" | "team";
+  timestamp: string;
+}
+
+export interface TeamActivityItem {
+  id: string;
+  action: "joined" | "left" | "role_changed" | "invited" | "member_removed";
+  userId: string;
+  userName: string;
+  userEmail?: string;
+  teamId: string;
+  teamName: string;
+  role?: TeamRole;
   timestamp: string;
 }
 
@@ -188,18 +204,4 @@ export interface TierLimitsCheck {
   reason?: string;
   currentCount?: number;
   maxCustomAgents?: number;
-}
-
-export interface User {
-  id: string;
-  name: string;
-  email: string;
-  plan: "Free" | "Pro" | "Studio";
-  avatarUrl?: string;
-  teamId?: string;
-  teamRole?: TeamRole;
-  tierLimits?: {
-    maxCustomAgents: number;
-    features: string[];
-  };
 }

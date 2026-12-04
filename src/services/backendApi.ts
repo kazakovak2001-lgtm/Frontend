@@ -6,6 +6,7 @@ import type {
   TeamMember,
   TeamInvitation,
   TeamRole,
+  TeamActivityItem,
   CustomAgentDefinition,
   CreateCustomAgentInput,
   UpdateCustomAgentInput,
@@ -1039,6 +1040,22 @@ export const backendApi = {
       await request(`/team/${encodeURIComponent(teamId)}`, {
         method: "DELETE",
       });
+    },
+    async activity(teamId: string) {
+      const data = await request<JsonRecord[]>(
+        `/team/${encodeURIComponent(teamId)}/activity`,
+      );
+      return data.map((raw): TeamActivityItem => ({
+        id: String(raw.id),
+        action: String(raw.action) as TeamActivityItem["action"],
+        userId: String(raw.userId),
+        userName: String(raw.userName),
+        userEmail: typeof raw.userEmail === "string" ? raw.userEmail : undefined,
+        teamId: String(raw.teamId),
+        teamName: String(raw.teamName),
+        role: raw.role ? (String(raw.role) as TeamRole) : undefined,
+        timestamp: String(raw.timestamp),
+      }));
     },
   },
 
