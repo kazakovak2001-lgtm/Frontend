@@ -7,13 +7,17 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { backendApi } from "@/services/backendApi";
+import { parseProjectAuthSearch } from "@/lib/projectDraftSearch";
 
 export const Route = createFileRoute("/forgot-password")({
+  validateSearch: parseProjectAuthSearch,
   head: () => ({ meta: [{ title: "Reset password — Roblox AI Studio" }] }),
   component: ForgotPasswordPage,
 });
 
 function ForgotPasswordPage() {
+  const { createProject, ...draft } = Route.useSearch();
+  const search = createProject ? { ...draft, createProject } : {};
   const [email, setEmail] = useState("");
   const [loading, setLoading] = useState(false);
   const [sent, setSent] = useState(false);
@@ -61,7 +65,7 @@ function ForgotPasswordPage() {
             variant="outline"
             className="mt-6 w-full border-border/60"
           >
-            <Link to="/login">
+            <Link to="/login" search={search}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Back to login
             </Link>
           </Button>
@@ -87,7 +91,7 @@ function ForgotPasswordPage() {
             Send reset link
           </Button>
           <Button asChild variant="ghost" className="w-full">
-            <Link to="/login">
+            <Link to="/login" search={search}>
               <ArrowLeft className="mr-2 h-4 w-4" /> Back to login
             </Link>
           </Button>

@@ -1,23 +1,27 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { ArrowLeft, Folder, Play, Radio } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  createFileRoute,
+  Link,
+  useBlocker,
+  useNavigate,
+} from "@tanstack/react-router";
+import { Folder } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoader } from "@/components/PageLoader";
-import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
+import { ChatPanel } from "@/components/chat/ChatPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
+import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
+import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
+import { type DesignDraft } from "@/components/workspace/GameCreationWindows";
+import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
+import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
+import {
+  buildStageStatuses,
+  buildWorkspaceBlockers,
+} from "@/components/workspace/workspaceLogic";
 import {
   isGameCreationWindow,
   type GameCreationWindow,
@@ -29,6 +33,17 @@ import {
   type WorkspaceStage,
   type WorkspaceStageStatus,
 } from "@/components/workspace/WorkspaceWorkflowRail";
+import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { useProjectRealtime } from "@/hooks/useProjectRealtime";
@@ -45,12 +60,21 @@ type WorkspaceSearch = {
 
 export const Route = createFileRoute("/projects/$projectId")({
   validateSearch: (search: Record<string, unknown>): WorkspaceSearch => ({
-    stage: isWorkspaceStage(search.stage) ? search.stage : undefined,
+    // Legacy deep links used the backend stage names.
+    stage: isWorkspaceStage(search.stage)
+      ? search.stage
+      : search.stage === "integrate"
+        ? "export"
+        : search.stage === "generate"
+          ? "build"
+          : undefined,
     window: isGameCreationWindow(search.window) ? search.window : undefined,
   }),
   head: () => ({ meta: [{ title: "Workspace — Roblox AI Studio" }] }),
   component: ProjectWorkspacePage,
 });
+
+const DESKTOP_CHAT_QUERY = "(min-width: 1280px)";
 
 function ProjectWorkspacePage() {
   const { projectId } = Route.useParams();
@@ -77,6 +101,45 @@ function ProjectWorkspacePage() {
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState<string>();
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
+  const [mobileChatOpen, setMobileChatOpen] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  // Combined unsaved state of the Define input windows. The windows own their
+  // forms; the page only needs to know whether they differ from the saved
+  // project and to be able to save them before generating or leaving.
+  const designDraft = useRef<DesignDraft>({
+    dirty: false,
+    saveAll: async () => true,
+  });
+  const [designDirty, setDesignDirty] = useState(false);
+  const [confirmGenerate, setConfirmGenerate] = useState(false);
+  const [savingBeforeGenerate, setSavingBeforeGenerate] = useState(false);
+  const handleDraftChange = useCallback((draft: DesignDraft) => {
+    designDraft.current = draft;
+    setDesignDirty(draft.dirty);
+  }, []);
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      if (!designDraft.current.dirty) return false;
+      // Switching between the two input windows keeps both forms mounted.
+      const nextStage = (next.search as { stage?: string }).stage;
+      const stayingInDefine =
+        next.pathname === current.pathname &&
+        (nextStage === undefined || nextStage === "define");
+      return !stayingInDefine;
+    },
+    enableBeforeUnload: () => designDraft.current.dirty,
+    withResolver: true,
+  });
+  // The pinned side panel (chat tab) exists only from `xl` up. Tracking the
+  // same breakpoint in JS lets exactly one ChatPanel instance exist at a
+  // time (grid column or drawer), so conversation state never forks between
+  // two mounted instances and a breakpoint switch remounts the panel, which
+  // reloads history from the backend.
+  const [isDesktopViewport, setIsDesktopViewport] = useState(
+    () =>
+      typeof window === "undefined" ||
+      window.matchMedia(DESKTOP_CHAT_QUERY).matches,
+  );
   const pendingStartRef = useRef<string | undefined>(undefined);
   const activeRun = runs[projectId];
   const history = useMemo(
@@ -108,6 +171,25 @@ function ProjectWorkspacePage() {
     const timer = window.setTimeout(() => setRealtimeWaitElapsed(true), 1_500);
     return () => window.clearTimeout(timer);
   }, [projectId]);
+
+  useEffect(() => {
+    const mql = window.matchMedia(DESKTOP_CHAT_QUERY);
+    const onChange = () => setIsDesktopViewport(mql.matches);
+    mql.addEventListener("change", onChange);
+    setIsDesktopViewport(mql.matches);
+    return () => mql.removeEventListener("change", onChange);
+  }, []);
+
+  // Closing the drawer when the viewport reaches the pinned-chat breakpoint
+  // guarantees exactly one mounted ChatPanel: a tablet user dragging the
+  // window to desktop size must never end up with both the drawer instance
+  // and the grid-column instance alive (their conversation states would
+  // fork, and sends from one would be invisible in the other).
+  useEffect(() => {
+    if (isDesktopViewport) {
+      setMobileChatOpen(false);
+    }
+  }, [isDesktopViewport]);
 
   useEffect(() => {
     if (
@@ -268,7 +350,7 @@ function ProjectWorkspacePage() {
         startedAt: new Date().toISOString(),
       });
       await Promise.all([refreshProjects(), refreshWorkspace()]);
-      await selectStage("generate");
+      await selectStage("build");
       toast.success("Generation started.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Generation failed");
@@ -337,13 +419,7 @@ function ProjectWorkspacePage() {
   };
 
   const removeProject = async () => {
-    if (
-      !window.confirm(
-        `Delete “${project.name}”? This removes the project from the workspace.`,
-      )
-    ) {
-      return;
-    }
+    setConfirmDelete(false);
     setBusy("delete");
     try {
       await deleteProject(project.id);
@@ -354,6 +430,18 @@ function ProjectWorkspacePage() {
     } finally {
       setBusy(undefined);
     }
+  };
+
+  const saveAndGenerate = async () => {
+    setSavingBeforeGenerate(true);
+    const saved = await designDraft.current.saveAll();
+    setSavingBeforeGenerate(false);
+    setConfirmGenerate(false);
+    if (!saved) {
+      toast.error("Brief not saved, generation not started.");
+      return;
+    }
+    await startGeneration();
   };
 
   const selectWindow = (next: GameCreationWindow) =>
@@ -387,158 +475,224 @@ function ProjectWorkspacePage() {
     activeRun?.status === "starting" ||
     activeRun?.status === "generation_started";
   const readiness = workspaceData?.readiness;
-  const stageStatuses: Record<WorkspaceStage, WorkspaceStageStatus> = {
-    define:
-      activeStage === "define"
-        ? "active"
-        : readiness?.hasBlueprint
-          ? "ready"
-          : "idle",
-    generate:
-      activeStage === "generate"
-        ? "active"
-        : isGenerating
-          ? "active"
-          : readiness?.hasExecution
-            ? "ready"
-            : readiness?.hasBlueprint
-              ? "idle"
-              : "blocked",
-    validate:
-      activeStage === "validate"
-        ? "active"
-        : readiness?.canValidate
-          ? "ready"
-          : "blocked",
-    integrate:
-      activeStage === "integrate"
-        ? "active"
-        : readiness?.hasCompletedExecution
-          ? readiness.studioConnected
-            ? "ready"
-            : "idle"
-          : "blocked",
-    operate:
-      activeStage === "operate" ? "active" : history.length ? "ready" : "idle",
-  };
+  const stageStatuses: Record<WorkspaceStage, WorkspaceStageStatus> =
+    buildStageStatuses({
+      activeStage,
+      isGenerating,
+      hasHistory: history.length > 0,
+      readiness,
+    });
 
   return (
-    <AppLayout>
-      <Breadcrumb className="mb-4">
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/projects">Projects</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{project.name} workspace</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      <div className="mb-6 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-2xl font-bold tracking-tight">
-              {project.name}
-            </h1>
-            <StatusBadge status={project.status} />
-            <Badge
-              variant="outline"
-              className={
-                realtime.snapshot.connected
-                  ? "border-success/40 text-success"
-                  : "border-warning/40 text-warning"
-              }
-            >
-              <Radio className="mr-1 h-3 w-3" />
-              {realtime.snapshot.connected
-                ? "Realtime connected"
-                : "Realtime offline"}
-            </Badge>
-          </div>
-          <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
-            {project.description}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={() => void startGeneration()}
-            disabled={busy === "generate" || isGenerating}
-          >
-            <Play className="mr-1 h-4 w-4" />
-            {isGenerating ? "Generating…" : "Generate"}
-          </Button>
-          <CoverGeneratorDialog project={project} />
-          <Button variant="outline" asChild className="border-border/60">
-            <Link to="/projects">
-              <ArrowLeft className="mr-1 h-4 w-4" /> Back
-            </Link>
-          </Button>
-        </div>
-      </div>
-
-      {(workspaceError || workspaceData?.degradedSources.length) && (
-        <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm">
-          <p className="font-medium text-warning">Workspace data is degraded</p>
-          <p className="mt-1 text-muted-foreground">
-            {workspaceError ?? workspaceData?.degradedSources.join(" · ")}
-          </p>
-        </Card>
-      )}
-
-      <WorkspaceWorkflowRail
-        activeStage={activeStage}
-        statuses={stageStatuses}
-        onStageChange={(nextStage) => void selectStage(nextStage)}
+    <AppLayout variant="workspace">
+      <WorkspaceTopBar
+        project={project}
+        progress={progress}
+        isGenerating={isGenerating}
+        realtimeConnected={realtime.snapshot.connected}
+        generateDisabled={
+          busy === "generate" || isGenerating || savingBeforeGenerate
+        }
+        onGenerate={() => {
+          // Generation always runs on the saved brief: ask before leaving
+          // unsaved input behind.
+          if (designDirty) setConfirmGenerate(true);
+          else void startGeneration();
+        }}
+        onOpenChat={() => setMobileChatOpen(true)}
+        stepper={
+          <WorkspaceWorkflowRail
+            activeStage={activeStage}
+            statuses={stageStatuses}
+            onStageChange={(nextStage) => void selectStage(nextStage)}
+          />
+        }
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
-        <main className="min-w-0">
-          <WorkspaceStageCanvas
-            activeStage={activeStage}
+      <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col xl:min-h-0">
+          <div
+            data-workspace-main
+            className="px-4 py-6 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+          >
+            {(workspaceError ||
+              (workspaceData?.degradedSources.length ?? 0) > 0) && (
+              <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm">
+                <p className="font-medium text-warning">
+                  Workspace data is degraded
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {workspaceError ?? workspaceData?.degradedSources.join(" · ")}
+                </p>
+              </Card>
+            )}
+            <main className="min-w-0">
+              <WorkspaceStageCanvas
+                activeStage={activeStage}
+                project={project}
+                workspace={workspaceData}
+                workspaceRefreshing={workspaceRefreshing}
+                currentStep={realtime.snapshot.currentStep}
+                agents={agents}
+                activeRunStatus={activeRun?.status}
+                progress={progress}
+                busy={busy}
+                name={name}
+                description={description}
+                onNameChange={setName}
+                onDescriptionChange={setDescription}
+                onLoadManifest={() => void loadManifest()}
+                onDownloadManifest={() => void downloadManifest()}
+                onSyncStudio={() => void syncStudio()}
+                onRefresh={() => void refreshWorkspace()}
+                onSaveSettings={() => void saveSettings()}
+                onRemoveProject={() => setConfirmDelete(true)}
+                activeWindow={creationWindow ?? "concept"}
+                onWindowChange={(next) => void selectWindow(next)}
+                onSaveDesign={saveDesign}
+                onDraftChange={handleDraftChange}
+              />
+            </main>
+          </div>
+          <WorkspaceDevDock
+            stage={activeStage}
             project={project}
-            workspace={workspaceData}
-            workspaceRefreshing={workspaceRefreshing}
-            realtimeConnected={realtime.snapshot.connected}
-            currentStep={realtime.snapshot.currentStep}
-            agents={agents}
             logs={realtime.logs}
-            activeRunStatus={activeRun?.status}
-            progress={progress}
-            busy={busy}
-            name={name}
-            description={description}
-            onNameChange={setName}
-            onDescriptionChange={setDescription}
-            onLoadManifest={() => void loadManifest()}
-            onDownloadManifest={() => void downloadManifest()}
-            onSyncStudio={() => void syncStudio()}
-            onRefresh={() => void refreshWorkspace()}
-            onSaveSettings={() => void saveSettings()}
-            onRemoveProject={() => void removeProject()}
-            activeWindow={creationWindow ?? "concept"}
-            onWindowChange={(next) => void selectWindow(next)}
-            onSaveDesign={saveDesign}
+            realtimeConnected={realtime.snapshot.connected}
           />
-        </main>
+        </div>
 
-        <WorkspaceContextRail
-          activeStage={activeStage}
-          projectStatus={project.status}
-          runStatus={activeRun?.status}
-          progress={progress}
-          currentStep={realtime.snapshot.currentStep}
-          realtimeConnected={realtime.snapshot.connected}
-          workspace={workspaceData}
-          recentActivity={realtime.logs}
-          refreshing={workspaceRefreshing}
-          onRefresh={() => void refreshWorkspace()}
-          onStageChange={(nextStage) => void selectStage(nextStage)}
-        />
+        <div className="border-t border-border/60 xl:min-h-0 xl:border-l xl:border-t-0">
+          <WorkspaceSidePanel
+            project={project}
+            chatPinned={isDesktopViewport}
+            stage={activeStage}
+            briefTools={
+              <WorkspaceModules project={project} stage="define" compact />
+            }
+            blockerCount={buildWorkspaceBlockers(workspaceData).length}
+            rail={
+              <WorkspaceContextRail
+                activeStage={activeStage}
+                projectStatus={project.status}
+                runStatus={activeRun?.status}
+                progress={progress}
+                currentStep={realtime.snapshot.currentStep}
+                realtimeConnected={realtime.snapshot.connected}
+                workspace={workspaceData}
+                recentActivity={realtime.logs}
+                refreshing={workspaceRefreshing}
+                onRefresh={() => void refreshWorkspace()}
+                onStageChange={(nextStage) => void selectStage(nextStage)}
+              />
+            }
+          />
+        </div>
       </div>
+
+      <AlertDialog
+        open={confirmGenerate}
+        onOpenChange={(open) => {
+          if (!savingBeforeGenerate) setConfirmGenerate(open);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Unsaved changes</AlertDialogTitle>
+            <AlertDialogDescription>
+              Generation uses the saved brief. Save your changes first so it
+              runs on what you see here.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={savingBeforeGenerate}>
+              Cancel and continue editing
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={savingBeforeGenerate}
+              onClick={(event) => {
+                event.preventDefault();
+                void saveAndGenerate();
+              }}
+            >
+              {savingBeforeGenerate ? "Saving…" : "Save and Generate"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog
+        open={blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (!open) blocker.reset?.();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave without saving?</AlertDialogTitle>
+            <AlertDialogDescription>
+              You have unsaved changes in the game brief. They will be lost if
+              you leave this page.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel onClick={() => blocker.reset?.()}>
+              Keep editing
+            </AlertDialogCancel>
+            <AlertDialogAction onClick={() => blocker.proceed?.()}>
+              Leave without saving
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This permanently removes the project, its generated artifacts,
+              execution history and chat conversation from the workspace. This
+              cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => void removeProject()}
+            >
+              Delete project
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+
+      {/* Mobile/tablet Chat Drawer — Radix Dialog provides outside-click
+          and Escape closing; the built-in Sheet close button is top-right.
+          The drawer is mounted only while open so its ChatPanel and the
+          grid-column ChatPanel never coexist. */}
+      <Sheet
+        open={!isDesktopViewport && mobileChatOpen}
+        onOpenChange={setMobileChatOpen}
+      >
+        <SheetContent
+          className="flex w-full max-w-sm flex-col gap-0 p-0"
+          side="right"
+        >
+          <div className="border-b border-border/60 px-4 py-3 pr-12">
+            <SheetTitle className="font-semibold">AI Co-pilot</SheetTitle>
+          </div>
+          <div className="min-h-0 flex-1 p-3">
+            {!isDesktopViewport && mobileChatOpen && (
+              <ChatPanel
+                project={project}
+                className="h-full border-0 bg-transparent"
+              />
+            )}
+          </div>
+        </SheetContent>
+      </Sheet>
     </AppLayout>
   );
 }

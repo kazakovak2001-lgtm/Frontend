@@ -12,6 +12,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatRelativeTime } from "@/utils/format";
 
+function toCssUrl(url: string) {
+  const escaped = url.replace(
+    /["\\\n\r\f]/g,
+    (char) => `\\${char.charCodeAt(0).toString(16)} `,
+  );
+  return `url("${escaped}")`;
+}
+
 interface ProjectCardProps {
   project: Project;
   onDuplicate?: (id: string) => void;
@@ -32,12 +40,14 @@ export function ProjectCard({
         aria-label={`Open ${project.name}`}
       >
         <div
-          className="relative h-32 w-full"
+          className="relative h-32 w-full bg-cover bg-center"
           style={{
-            background: `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
+            backgroundImage: project.coverUrl
+              ? toCssUrl(project.coverUrl)
+              : `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
           }}
         >
-          <div className="absolute inset-0 grid-bg opacity-40" />
+          <div className="absolute inset-0 bg-black/20" />
           <div className="absolute right-3 top-3">
             <StatusBadge status={project.status} />
           </div>

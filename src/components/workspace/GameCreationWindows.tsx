@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { Loader2, Save } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -15,21 +21,40 @@ import {
 import { GENRES, TARGET_AUDIENCES } from "@/constants";
 import {
   buildConceptPatch,
+  applyDesignPatch,
   buildMapPatch,
   conceptFormFromProject,
   mapFormFromProject,
   reconcileForm,
+  summarizeBrief,
   validateConceptForm,
   validateMapForm,
   type FormErrors,
   type GameConceptForm,
   type MapEnvironmentForm,
 } from "@/services/projectDesignForm";
+import {
+  createDesignSaveQueue,
+  type DesignSaveQueue,
+} from "@/services/designSaveQueue";
 import type { GameGenre, Project } from "@/types";
 import {
   GAME_CREATION_WINDOWS,
   type GameCreationWindow,
 } from "@/components/workspace/gameCreationWindow";
+
+/** What a window exposes so the page can save it before generating. */
+export interface WindowController {
+  isDirty: () => boolean;
+  save: () => Promise<boolean>;
+}
+
+/** Combined state of both windows, reported to the page. */
+export interface DesignDraft {
+  dirty: boolean;
+  /** Saves every window with changes; false when any save or validation fails. */
+  saveAll: () => Promise<boolean>;
+}
 
 type SaveState =
   | { status: "idle" }
@@ -47,12 +72,63 @@ export function GameCreationWindows({
   activeWindow,
   onWindowChange,
   onSave,
+  onDraftChange,
 }: {
   project: Project;
   activeWindow: GameCreationWindow;
   onWindowChange: (next: GameCreationWindow) => void;
   onSave: (patch: Partial<Project>) => Promise<void>;
+  onDraftChange?: (draft: DesignDraft) => void;
 }) {
+  const controllers = useRef<Record<string, WindowController | null>>({
+    concept: null,
+    map: null,
+  });
+  const [dirtyFlags, setDirtyFlags] = useState({ concept: false, map: false });
+  const registerConcept = useCallback((c: WindowController | null) => {
+    controllers.current.concept = c;
+  }, []);
+  const registerMap = useCallback((c: WindowController | null) => {
+    controllers.current.map = c;
+  }, []);
+  const setConceptDirty = useCallback(
+    (dirty: boolean) =>
+      setDirtyFlags((p) =>
+        p.concept === dirty ? p : { ...p, concept: dirty },
+      ),
+    [],
+  );
+  const setMapDirty = useCallback(
+    (dirty: boolean) =>
+      setDirtyFlags((p) => (p.map === dirty ? p : { ...p, map: dirty })),
+    [],
+  );
+  const showWindow = useRef(onWindowChange);
+  showWindow.current = onWindowChange;
+  const saveAll = useCallback(async () => {
+    for (const { id } of GAME_CREATION_WINDOWS) {
+      const controller = controllers.current[id];
+      if (!controller?.isDirty()) continue;
+      if (!(await controller.save())) {
+        // Bring the window that failed (validation or save) into view.
+        showWindow.current(id);
+        return false;
+      }
+    }
+    return true;
+  }, []);
+  const dirty = dirtyFlags.concept || dirtyFlags.map;
+  const brief = summarizeBrief(project);
+  const [savingAll, setSavingAll] = useState(false);
+  useEffect(() => {
+    onDraftChange?.({ dirty, saveAll });
+  }, [dirty, saveAll, onDraftChange]);
+  // Leaving Define discards the forms, so the page must stop guarding them.
+  useEffect(
+    () => () => onDraftChange?.({ dirty: false, saveAll: async () => true }),
+    [onDraftChange],
+  );
+
   return (
     <Card className="border-border/60 bg-card/50 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -63,26 +139,84 @@ export function GameCreationWindows({
             start a new generation.
           </p>
         </div>
-        <div
-          role="tablist"
-          aria-label="Game creation windows"
-          className="flex gap-2"
-        >
-          {GAME_CREATION_WINDOWS.map((item) => (
+        <div className="flex flex-col items-end gap-2">
+          <div
+            role="tablist"
+            aria-label="Game creation windows"
+            className="flex gap-2"
+          >
+            {GAME_CREATION_WINDOWS.map((item) => (
+              <Button
+                key={item.id}
+                type="button"
+                role="tab"
+                id={`game-creation-tab-${item.id}`}
+                aria-selected={activeWindow === item.id}
+                aria-controls={`game-creation-panel-${item.id}`}
+                variant={activeWindow === item.id ? "default" : "outline"}
+                size="sm"
+                onClick={() => onWindowChange(item.id)}
+              >
+                {item.label}
+                {item.id === "concept" && brief.missing.length > 0 && (
+                  <span
+                    className="ml-1.5 rounded-full bg-background/30 px-1.5 text-[11px] tabular-nums"
+                    title="Key fields still empty"
+                  >
+                    {brief.missing.length}
+                    <span className="sr-only"> key fields empty</span>
+                  </span>
+                )}
+                {dirtyFlags[item.id] && (
+                  <span
+                    aria-hidden
+                    className="ml-1.5 inline-block h-1.5 w-1.5 rounded-full bg-warning"
+                  />
+                )}
+              </Button>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border/60 bg-background/40 px-3 py-2">
+        <div className="min-w-0 text-sm">
+          <p>
+            <span className="font-medium">Brief</span>{" "}
+            <span className="tabular-nums text-muted-foreground">
+              {brief.filled} of {brief.total} key fields filled
+            </span>
+          </p>
+          {brief.missing.length > 0 && (
+            <p className="truncate text-xs text-muted-foreground">
+              Missing: {brief.missing.join(", ")}
+            </p>
+          )}
+        </div>
+        <div className="flex items-center gap-2">
+          <span
+            role="status"
+            className={
+              dirty
+                ? "rounded-full border border-warning/40 bg-warning/10 px-2.5 py-0.5 text-xs font-medium text-warning"
+                : "text-xs text-muted-foreground"
+            }
+          >
+            {dirty ? "Unsaved changes" : "All changes saved"}
+          </span>
+          {dirty && (
             <Button
-              key={item.id}
               type="button"
-              role="tab"
-              id={`game-creation-tab-${item.id}`}
-              aria-selected={activeWindow === item.id}
-              aria-controls={`game-creation-panel-${item.id}`}
-              variant={activeWindow === item.id ? "default" : "outline"}
               size="sm"
-              onClick={() => onWindowChange(item.id)}
+              disabled={savingAll}
+              onClick={() => {
+                setSavingAll(true);
+                void saveAll().finally(() => setSavingAll(false));
+              }}
             >
-              {item.label}
+              {savingAll ? "Saving…" : "Save changes"}
             </Button>
-          ))}
+          )}
         </div>
       </div>
 
@@ -93,7 +227,12 @@ export function GameCreationWindows({
         hidden={activeWindow !== "concept"}
         className="mt-5"
       >
-        <GameConceptWindow project={project} onSave={onSave} />
+        <GameConceptWindow
+          project={project}
+          onSave={onSave}
+          register={registerConcept}
+          onDirtyChange={setConceptDirty}
+        />
       </div>
       <div
         role="tabpanel"
@@ -102,7 +241,12 @@ export function GameCreationWindows({
         hidden={activeWindow !== "map"}
         className="mt-5"
       >
-        <MapEnvironmentWindow project={project} onSave={onSave} />
+        <MapEnvironmentWindow
+          project={project}
+          onSave={onSave}
+          register={registerMap}
+          onDirtyChange={setMapDirty}
+        />
       </div>
     </Card>
   );
@@ -139,35 +283,96 @@ function useProjectForm<T extends { [K in keyof T]: string }>(
   return [form, setForm];
 }
 
+/**
+ * Lets the page read and save a window without owning its form state. The
+ * controller always reads the latest form through a ref.
+ */
+function useWindowController(
+  register: ((controller: WindowController | null) => void) | undefined,
+  onDirtyChange: ((dirty: boolean) => void) | undefined,
+  dirty: boolean,
+  submit: () => Promise<boolean>,
+) {
+  const latest = useRef({ dirty, submit });
+  latest.current = { dirty, submit };
+  useEffect(() => {
+    register?.({
+      isDirty: () => latest.current.dirty,
+      save: () => latest.current.submit(),
+    });
+    return () => register?.(null);
+  }, [register]);
+  useEffect(() => {
+    onDirtyChange?.(dirty);
+    return () => onDirtyChange?.(false);
+  }, [dirty, onDirtyChange]);
+}
+
 function useSaveFlow(
   onSave: (patch: Partial<Project>) => Promise<void>,
-): [SaveState, (patch: Partial<Project>) => Promise<void>, () => void] {
+): [
+  SaveState,
+  (patch: Partial<Project>) => Promise<boolean>,
+  () => void,
+  { pending: Partial<Project>[]; settled: () => Promise<boolean> },
+] {
   const [state, setState] = useState<SaveState>({ status: "idle" });
-  const save = async (patch: Partial<Project>) => {
-    setState({ status: "saving" });
-    try {
-      await onSave(patch);
-      setState({ status: "saved" });
-    } catch (error) {
-      setState({
-        status: "error",
-        message: error instanceof Error ? error.message : "Save failed",
-      });
-    }
+  // Saves of one window run strictly one after another, so the request that
+  // is persisted last is always the last one submitted.
+  // Patches submitted but not yet persisted. Forms are diffed against the
+  // project plus these, so a value restored while a save is pending is still
+  // sent instead of being treated as unchanged.
+  const [pending, setPending] = useState<Partial<Project>[]>([]);
+  const sender = useRef(onSave);
+  sender.current = onSave;
+  const queue = useRef<DesignSaveQueue<Partial<Project>> | null>(null);
+  queue.current ??= createDesignSaveQueue<Partial<Project>>(
+    (patch) => sender.current(patch),
+    {
+      onStart: () => setState({ status: "saving" }),
+      onSaved: () => setState({ status: "saved" }),
+      onFailed: (_patch, error) =>
+        setState({
+          status: "error",
+          message: error instanceof Error ? error.message : "Save failed",
+        }),
+      onAborted: () =>
+        setState({
+          status: "error",
+          message: "An earlier save failed, so this one was not sent",
+        }),
+      onSettled: (patch) =>
+        setPending((current) => current.filter((item) => item !== patch)),
+    },
+  );
+  const save = (patch: Partial<Project>) => {
+    setPending((current) => [...current, patch]);
+    return queue.current!.enqueue(patch);
   };
-  return [state, save, () => setState({ status: "idle" })];
+  return [
+    state,
+    save,
+    () => setState({ status: "idle" }),
+    { pending, settled: () => queue.current!.settled() },
+  ];
 }
 
 export function GameConceptWindow({
   project,
   onSave,
+  register,
+  onDirtyChange,
 }: {
   project: Project;
   onSave: (patch: Partial<Project>) => Promise<void>;
+  register?: (controller: WindowController | null) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [form, setForm] = useProjectForm(project, conceptFormFromProject);
   const [errors, setErrors] = useState<FormErrors<GameConceptForm>>({});
-  const [state, save, resetState] = useSaveFlow(onSave);
+  const [state, save, resetState, inFlight] = useSaveFlow(onSave);
+  // What the backend will hold once saves already submitted have finished.
+  const saved = inFlight.pending.reduce(applyDesignPatch, project);
 
   // Errors and save state reset only when a different project is opened; form
   // values follow refreshes through useProjectForm without discarding input.
@@ -188,13 +393,17 @@ export function GameConceptWindow({
   const submit = async () => {
     const found = validateConceptForm(form);
     setErrors(found);
-    if (Object.keys(found).length) return;
-    const patch = buildConceptPatch(project, form);
-    if (!patch) return;
-    await save(patch);
+    if (Object.keys(found).length) return false;
+    const patch = buildConceptPatch(saved, form);
+    // Nothing new to send: still wait for saves that are in flight.
+    if (!patch) return inFlight.settled();
+    return save(patch);
   };
 
-  const dirty = buildConceptPatch(project, form) !== null;
+  // Unsaved until persisted: a save in flight does not count as stored yet.
+  const dirty =
+    buildConceptPatch(saved, form) !== null || inFlight.pending.length > 0;
+  useWindowController(register, onDirtyChange, dirty, submit);
 
   return (
     <WindowForm
@@ -204,6 +413,7 @@ export function GameConceptWindow({
       onSubmit={() => void submit()}
     >
       <Field
+        keyField
         id="gc-description"
         label="Core game idea"
         error={errors.description}
@@ -215,7 +425,7 @@ export function GameConceptWindow({
           onChange={(e) => set("description", e.target.value)}
         />
       </Field>
-      <Field id="gc-vision" label="Vision" error={errors.vision}>
+      <Field keyField id="gc-vision" label="Vision" error={errors.vision}>
         <Textarea
           id="gc-vision"
           rows={3}
@@ -260,6 +470,7 @@ export function GameConceptWindow({
         </Field>
       </div>
       <Field
+        keyField
         id="gc-loop"
         label="Main gameplay loop"
         error={errors.gameplayLoop}
@@ -272,6 +483,7 @@ export function GameConceptWindow({
         />
       </Field>
       <Field
+        keyField
         id="gc-mechanics"
         label="Core mechanics (one per line)"
         error={errors.coreMechanics}
@@ -284,6 +496,7 @@ export function GameConceptWindow({
         />
       </Field>
       <Field
+        keyField
         id="gc-experience"
         label="Intended player experience"
         error={errors.playerExperience}
@@ -314,13 +527,18 @@ export function GameConceptWindow({
 export function MapEnvironmentWindow({
   project,
   onSave,
+  register,
+  onDirtyChange,
 }: {
   project: Project;
   onSave: (patch: Partial<Project>) => Promise<void>;
+  register?: (controller: WindowController | null) => void;
+  onDirtyChange?: (dirty: boolean) => void;
 }) {
   const [form, setForm] = useProjectForm(project, mapFormFromProject);
   const [errors, setErrors] = useState<FormErrors<MapEnvironmentForm>>({});
-  const [state, save, resetState] = useSaveFlow(onSave);
+  const [state, save, resetState, inFlight] = useSaveFlow(onSave);
+  const saved = inFlight.pending.reduce(applyDesignPatch, project);
 
   useEffect(() => {
     setErrors({});
@@ -339,13 +557,15 @@ export function MapEnvironmentWindow({
   const submit = async () => {
     const found = validateMapForm(form);
     setErrors(found);
-    if (Object.keys(found).length) return;
-    const patch = buildMapPatch(project, form);
-    if (!patch) return;
-    await save(patch);
+    if (Object.keys(found).length) return false;
+    const patch = buildMapPatch(saved, form);
+    if (!patch) return inFlight.settled();
+    return save(patch);
   };
 
-  const dirty = buildMapPatch(project, form) !== null;
+  const dirty =
+    buildMapPatch(saved, form) !== null || inFlight.pending.length > 0;
+  useWindowController(register, onDirtyChange, dirty, submit);
 
   return (
     <WindowForm
@@ -430,16 +650,24 @@ function Field({
   id,
   label,
   error,
+  keyField,
   children,
 }: {
   id: string;
   label: string;
   error?: string;
+  /** Counted in the brief summary shown above the form. */
+  keyField?: boolean;
   children: ReactNode;
 }) {
   return (
     <div className="space-y-2">
-      <Label htmlFor={id}>{label}</Label>
+      <div className="flex items-baseline justify-between gap-2">
+        <Label htmlFor={id}>{label}</Label>
+        {keyField && (
+          <span className="text-xs text-muted-foreground">Key field</span>
+        )}
+      </div>
       {children}
       {error && (
         <p role="alert" className="text-sm text-destructive">

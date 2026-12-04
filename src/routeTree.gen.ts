@@ -19,6 +19,7 @@ import { Route as SettingsRouteImport } from "./routes/settings";
 import { Route as ProjectsIndexRouteImport } from "./routes/projects.index";
 import { Route as ProjectsProjectIdRouteImport } from "./routes/projects.$projectId";
 import { Route as ProjectsNewRouteImport } from "./routes/projects.new";
+import { Route as ProjectsProjectIdPlaytestRouteImport } from "./routes/projects_.$projectId.playtest";
 
 const IndexRoute = IndexRouteImport.update({
   id: "/",
@@ -70,6 +71,12 @@ const ProjectsNewRoute = ProjectsNewRouteImport.update({
   path: "/projects/new",
   getParentRoute: () => rootRouteImport,
 } as any);
+const ProjectsProjectIdPlaytestRoute =
+  ProjectsProjectIdPlaytestRouteImport.update({
+    id: "/projects_/$projectId/playtest",
+    path: "/projects/$projectId/playtest",
+    getParentRoute: () => rootRouteImport,
+  } as any);
 
 export interface FileRoutesByFullPath {
   "/": typeof IndexRoute;
@@ -82,6 +89,7 @@ export interface FileRoutesByFullPath {
   "/projects/$projectId": typeof ProjectsProjectIdRoute;
   "/projects/new": typeof ProjectsNewRoute;
   "/projects/": typeof ProjectsIndexRoute;
+  "/projects/$projectId/playtest": typeof ProjectsProjectIdPlaytestRoute;
 }
 export interface FileRoutesByTo {
   "/": typeof IndexRoute;
@@ -94,6 +102,7 @@ export interface FileRoutesByTo {
   "/projects/$projectId": typeof ProjectsProjectIdRoute;
   "/projects/new": typeof ProjectsNewRoute;
   "/projects": typeof ProjectsIndexRoute;
+  "/projects/$projectId/playtest": typeof ProjectsProjectIdPlaytestRoute;
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport;
@@ -107,6 +116,7 @@ export interface FileRoutesById {
   "/projects/$projectId": typeof ProjectsProjectIdRoute;
   "/projects/new": typeof ProjectsNewRoute;
   "/projects/": typeof ProjectsIndexRoute;
+  "/projects_/$projectId/playtest": typeof ProjectsProjectIdPlaytestRoute;
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath;
@@ -120,7 +130,8 @@ export interface FileRouteTypes {
     | "/settings"
     | "/projects/$projectId"
     | "/projects/new"
-    | "/projects/";
+    | "/projects/"
+    | "/projects/$projectId/playtest";
   fileRoutesByTo: FileRoutesByTo;
   to:
     | "/"
@@ -132,7 +143,8 @@ export interface FileRouteTypes {
     | "/settings"
     | "/projects/$projectId"
     | "/projects/new"
-    | "/projects";
+    | "/projects"
+    | "/projects/$projectId/playtest";
   id:
     | "__root__"
     | "/"
@@ -144,7 +156,8 @@ export interface FileRouteTypes {
     | "/settings"
     | "/projects/$projectId"
     | "/projects/new"
-    | "/projects/";
+    | "/projects/"
+    | "/projects_/$projectId/playtest";
   fileRoutesById: FileRoutesById;
 }
 export interface RootRouteChildren {
@@ -158,6 +171,7 @@ export interface RootRouteChildren {
   ProjectsProjectIdRoute: typeof ProjectsProjectIdRoute;
   ProjectsNewRoute: typeof ProjectsNewRoute;
   ProjectsIndexRoute: typeof ProjectsIndexRoute;
+  ProjectsProjectIdPlaytestRoute: typeof ProjectsProjectIdPlaytestRoute;
 }
 
 declare module "@tanstack/react-router" {
@@ -232,6 +246,13 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ProjectsNewRouteImport;
       parentRoute: typeof rootRouteImport;
     };
+    "/projects_/$projectId/playtest": {
+      id: "/projects_/$projectId/playtest";
+      path: "/projects/$projectId/playtest";
+      fullPath: "/projects/$projectId/playtest";
+      preLoaderRoute: typeof ProjectsProjectIdPlaytestRouteImport;
+      parentRoute: typeof rootRouteImport;
+    };
   }
 }
 
@@ -246,6 +267,7 @@ const rootRouteChildren: RootRouteChildren = {
   ProjectsProjectIdRoute: ProjectsProjectIdRoute,
   ProjectsNewRoute: ProjectsNewRoute,
   ProjectsIndexRoute: ProjectsIndexRoute,
+  ProjectsProjectIdPlaytestRoute: ProjectsProjectIdPlaytestRoute,
 };
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

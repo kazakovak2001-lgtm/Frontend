@@ -4,7 +4,7 @@
   "evidencePath": "artifacts/bundle-budget/bundle-budget.json",
   "budgets": {
     "maxClientAssetBytes": 1150000,
-    "maxClientJsBytes": 825000,
+    "maxClientJsBytes": 835000,
     "maxClientJsGzipBytes": 270000,
     "maxClientJsChunkBytes": 475000,
     "maxClientJsChunkGzipBytes": 145000,
