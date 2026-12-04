@@ -32,6 +32,10 @@ import {
   type GameConceptForm,
   type MapEnvironmentForm,
 } from "@/services/projectDesignForm";
+import {
+  createDesignSaveQueue,
+  type DesignSaveQueue,
+} from "@/services/designSaveQueue";
 import type { GameGenre, Project } from "@/types";
 import {
   GAME_CREATION_WINDOWS,
@@ -270,37 +274,41 @@ function useSaveFlow(
   const [state, setState] = useState<SaveState>({ status: "idle" });
   // Saves of one window run strictly one after another, so the request that
   // is persisted last is always the last one submitted.
-  const queue = useRef<Promise<boolean>>(Promise.resolve(true));
   // Patches submitted but not yet persisted. Forms are diffed against the
   // project plus these, so a value restored while a save is pending is still
   // sent instead of being treated as unchanged.
   const [pending, setPending] = useState<Partial<Project>[]>([]);
-  const save = (patch: Partial<Project>) => {
-    setPending((current) => [...current, patch]);
-    const run = queue.current.then(async () => {
-      setState({ status: "saving" });
-      try {
-        await onSave(patch);
-        setState({ status: "saved" });
-        return true;
-      } catch (error) {
+  const sender = useRef(onSave);
+  sender.current = onSave;
+  const queue = useRef<DesignSaveQueue<Partial<Project>> | null>(null);
+  queue.current ??= createDesignSaveQueue<Partial<Project>>(
+    (patch) => sender.current(patch),
+    {
+      onStart: () => setState({ status: "saving" }),
+      onSaved: () => setState({ status: "saved" }),
+      onFailed: (_patch, error) =>
         setState({
           status: "error",
           message: error instanceof Error ? error.message : "Save failed",
-        });
-        return false;
-      } finally {
-        setPending((current) => current.filter((item) => item !== patch));
-      }
-    });
-    queue.current = run;
-    return run;
+        }),
+      onAborted: () =>
+        setState({
+          status: "error",
+          message: "An earlier save failed, so this one was not sent",
+        }),
+      onSettled: (patch) =>
+        setPending((current) => current.filter((item) => item !== patch)),
+    },
+  );
+  const save = (patch: Partial<Project>) => {
+    setPending((current) => [...current, patch]);
+    return queue.current!.enqueue(patch);
   };
   return [
     state,
     save,
     () => setState({ status: "idle" }),
-    { pending, settled: () => queue.current },
+    { pending, settled: () => queue.current!.settled() },
   ];
 }
 
