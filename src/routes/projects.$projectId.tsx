@@ -437,9 +437,7 @@ function ProjectWorkspacePage() {
     setSavingBeforeGenerate(false);
     setConfirmGenerate(false);
     if (!saved) {
-      toast.error(
-        "The brief could not be saved, so generation was not started. Fix the highlighted window and try again.",
-      );
+      toast.error("Brief not saved, generation not started.");
       return;
     }
     await startGeneration();
