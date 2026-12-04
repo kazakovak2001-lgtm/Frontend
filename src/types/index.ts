@@ -137,7 +137,13 @@ export interface LogEntry {
 
 // ─── Custom Agent Types ────────────────────────────────────────────────
 
-export type PipelinePosition = "requirement" | "planning" | "design" | "architecture" | "generation" | "synthesis";
+export type PipelinePosition =
+  | "requirement"
+  | "planning"
+  | "design"
+  | "architecture"
+  | "generation"
+  | "synthesis";
 
 export type AgentCapability =
   | "chat"

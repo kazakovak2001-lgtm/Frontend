@@ -1,4 +1,16 @@
-import type { ChatMessage, Project, User, Team, TeamMember, TeamInvitation, TeamRole, CustomAgentDefinition, CreateCustomAgentInput, UpdateCustomAgentInput, TierLimitsCheck } from "@/types";
+import type {
+  ChatMessage,
+  Project,
+  User,
+  Team,
+  TeamMember,
+  TeamInvitation,
+  TeamRole,
+  CustomAgentDefinition,
+  CreateCustomAgentInput,
+  UpdateCustomAgentInput,
+  TierLimitsCheck,
+} from "@/types";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
 import {
@@ -261,7 +273,8 @@ function toFrontendTeam(raw: JsonRecord): Team {
     id: String(raw.id),
     name: String(raw.name),
     slug: String(raw.slug),
-    description: typeof raw.description === "string" ? raw.description : undefined,
+    description:
+      typeof raw.description === "string" ? raw.description : undefined,
     ownerId: String(raw.ownerId),
     plan:
       String(raw.plan ?? raw.tier ?? "free").toLowerCase() === "studio"
@@ -363,7 +376,8 @@ function projectIntent(project: Project) {
     concept.gameplayLoop && `Gameplay loop: ${concept.gameplayLoop}`,
     concept.coreMechanics?.length &&
       `Core mechanics: ${concept.coreMechanics.join(", ")}`,
-    concept.playerExperience && `Player experience: ${concept.playerExperience}`,
+    concept.playerExperience &&
+      `Player experience: ${concept.playerExperience}`,
     concept.designConstraints?.length &&
       `Design constraints: ${concept.designConstraints.join(", ")}`,
   ].filter(Boolean);
@@ -944,11 +958,15 @@ export const backendApi = {
     async getCurrent() {
       return request<JsonRecord>("/team/current").then((data) => ({
         team: data.team ? toFrontendTeam(data.team as JsonRecord) : null,
-        membership: data.membership ? toFrontendMembership(data.membership as JsonRecord) : null,
+        membership: data.membership
+          ? toFrontendMembership(data.membership as JsonRecord)
+          : null,
       }));
     },
     async create(input: { name: string; description?: string }) {
-      return toFrontendTeam(await request<JsonRecord>("/team", json("POST", input)));
+      return toFrontendTeam(
+        await request<JsonRecord>("/team", json("POST", input)),
+      );
     },
     async update(teamId: string, patch: Partial<Team>) {
       return toFrontendTeam(
@@ -1013,16 +1031,14 @@ export const backendApi = {
       );
     },
     async leaveTeam(teamId: string) {
-      await request(
-        `/team/${encodeURIComponent(teamId)}/leave`,
-        { method: "POST" },
-      );
+      await request(`/team/${encodeURIComponent(teamId)}/leave`, {
+        method: "POST",
+      });
     },
     async deleteTeam(teamId: string) {
-      await request(
-        `/team/${encodeURIComponent(teamId)}`,
-        { method: "DELETE" },
-      );
+      await request(`/team/${encodeURIComponent(teamId)}`, {
+        method: "DELETE",
+      });
     },
   },
 
@@ -1030,37 +1046,37 @@ export const backendApi = {
 
   customAgents: {
     async list() {
-      const data = await request<CustomAgentDefinition[]>("/platform/custom-agents");
+      const data = await request<CustomAgentDefinition[]>(
+        "/platform/custom-agents",
+      );
       return data;
     },
     async get(id: string) {
       return request<CustomAgentDefinition>(
-        `/platform/custom-agents/${encodeURIComponent(id)}`
+        `/platform/custom-agents/${encodeURIComponent(id)}`,
       );
     },
     async create(input: CreateCustomAgentInput) {
       return request<CustomAgentDefinition>(
         "/platform/custom-agents",
-        json("POST", input)
+        json("POST", input),
       );
     },
     async update(id: string, updates: UpdateCustomAgentInput) {
       return request<CustomAgentDefinition>(
         `/platform/custom-agents/${encodeURIComponent(id)}`,
-        json("PATCH", updates)
+        json("PATCH", updates),
       );
     },
     async delete(id: string) {
       return request<{ deleted: boolean }>(
         `/platform/custom-agents/${encodeURIComponent(id)}`,
-        { method: "DELETE" }
+        { method: "DELETE" },
       );
     },
     async checkLimits() {
       // Backend endpoint uses userId from auth token as :id param
-      return request<TierLimitsCheck>(
-        `/platform/custom-agents/check-limits`
-      );
+      return request<TierLimitsCheck>(`/platform/custom-agents/check-limits`);
     },
   },
 };
