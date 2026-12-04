@@ -95,8 +95,45 @@ async function main() {
     (left, right) =>
       right.bytes - left.bytes || left.path.localeCompare(right.path),
   );
-  const jsFiles = files.filter((file) => file.extension === ".js");
-  const cssFiles = files.filter((file) => file.extension === ".css");
+  // Lazy chunks (e.g. the Claude Code terminal with xterm.js) are measured
+  // against their own ceilings and are NOT counted in the global metrics, so
+  // they cannot loosen the limits that protect the main application bundle.
+  const lazyRules = Object.entries(config.lazyChunks ?? {}).map(
+    ([name, rule]) => {
+      if (typeof rule.match !== "string" || rule.match.length < 8) {
+        throw new Error(`lazyChunks.${name}.match must be a specific prefix`);
+      }
+      for (const field of ["maxJsBytes", "maxJsGzipBytes", "maxCssBytes"]) {
+        ensurePositiveInteger(rule[field], `lazyChunks.${name}.${field}`);
+      }
+      return { name, ...rule };
+    },
+  );
+  const lazyRuleOf = (file) =>
+    lazyRules.find((rule) =>
+      path.posix.basename(file.path).startsWith(rule.match),
+    );
+  const countedFiles = files.filter((file) => !lazyRuleOf(file));
+  const jsFiles = countedFiles.filter((file) => file.extension === ".js");
+  const cssFiles = countedFiles.filter((file) => file.extension === ".css");
+  const lazyMetrics = lazyRules.map((rule) => {
+    const own = files.filter((file) => lazyRuleOf(file) === rule);
+    const ownJs = own.filter((file) => file.extension === ".js");
+    const ownCss = own.filter((file) => file.extension === ".css");
+    return {
+      name: rule.name,
+      match: rule.match,
+      jsBytes: ownJs.reduce((sum, file) => sum + file.bytes, 0),
+      jsGzipBytes: ownJs.reduce((sum, file) => sum + (file.gzipBytes ?? 0), 0),
+      cssBytes: ownCss.reduce((sum, file) => sum + file.bytes, 0),
+      files: own.map((file) => file.path),
+      budgets: {
+        jsBytes: rule.maxJsBytes,
+        jsGzipBytes: rule.maxJsGzipBytes,
+        cssBytes: rule.maxCssBytes,
+      },
+    };
+  });
 
   if (jsFiles.length === 0) {
     throw new Error(
@@ -106,7 +143,7 @@ async function main() {
 
   const largestJsChunk = jsFiles[0];
   const metrics = {
-    clientAssetBytes: files.reduce((sum, file) => sum + file.bytes, 0),
+    clientAssetBytes: countedFiles.reduce((sum, file) => sum + file.bytes, 0),
     clientJsBytes: jsFiles.reduce((sum, file) => sum + file.bytes, 0),
     clientJsGzipBytes: jsFiles.reduce(
       (sum, file) => sum + (file.gzipBytes ?? 0),
@@ -115,7 +152,7 @@ async function main() {
     largestClientJsChunkBytes: largestJsChunk.bytes,
     largestClientJsChunkGzipBytes: largestJsChunk.gzipBytes ?? 0,
     clientCssBytes: cssFiles.reduce((sum, file) => sum + file.bytes, 0),
-    clientAssetCount: files.length,
+    clientAssetCount: countedFiles.length,
     clientJsChunkCount: jsFiles.length,
     clientCssAssetCount: cssFiles.length,
   };
@@ -140,6 +177,17 @@ async function main() {
     ],
     ["clientCssBytes", metrics.clientCssBytes, budgets.maxClientCssBytes],
   ];
+  for (const lazy of lazyMetrics) {
+    checks.push(
+      [`lazy.${lazy.name}.jsBytes`, lazy.jsBytes, lazy.budgets.jsBytes],
+      [
+        `lazy.${lazy.name}.jsGzipBytes`,
+        lazy.jsGzipBytes,
+        lazy.budgets.jsGzipBytes,
+      ],
+      [`lazy.${lazy.name}.cssBytes`, lazy.cssBytes, lazy.budgets.cssBytes],
+    );
+  }
   const violations = checks
     .filter(([, actual, budget]) => actual > budget)
     .map(([metric, actual, budget]) => createViolation(metric, actual, budget));
@@ -154,6 +202,7 @@ async function main() {
     budgets,
     baseline: config.baseline ?? null,
     metrics,
+    lazyChunks: lazyMetrics,
     largestClientJsChunks: jsFiles.slice(0, 10),
     violations,
   };
@@ -184,6 +233,11 @@ async function main() {
   console.log(
     `  CSS: ${metrics.clientCssBytes} / ${budgets.maxClientCssBytes}`,
   );
+  for (const lazy of lazyMetrics) {
+    console.log(
+      `  lazy ${lazy.name}: JS ${lazy.jsBytes} / ${lazy.budgets.jsBytes}, gzip ${lazy.jsGzipBytes} / ${lazy.budgets.jsGzipBytes}, CSS ${lazy.cssBytes} / ${lazy.budgets.cssBytes}`,
+    );
+  }
   console.log(`  evidence: ${config.evidencePath}`);
 
   if (violations.length > 0) {

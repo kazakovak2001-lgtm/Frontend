@@ -175,15 +175,15 @@ function RootShell({ children }: { children: ReactNode }) {
 function RootComponent() {
   return (
     <AuthProvider>
-      <ProjectsProvider>
-        <WorkspaceProvider>
-          <QueryClientProvider client={queryClient}>
+      <QueryClientProvider client={queryClient}>
+        <ProjectsProvider>
+          <WorkspaceProvider>
             {/* Required: nested routes render here. Removing <Outlet /> breaks all child routes. */}
             <Outlet />
-          </QueryClientProvider>
+          </WorkspaceProvider>
           <Toaster position="top-right" richColors closeButton theme="dark" />
-        </WorkspaceProvider>
-      </ProjectsProvider>
+        </ProjectsProvider>
+      </QueryClientProvider>
     </AuthProvider>
   );
 }

@@ -287,7 +287,7 @@ function ProjectWorkspacePage() {
           await Promise.all([refreshProjects(), refreshWorkspace()]);
         }
       } catch (error) {
-        console.warn("[workspace] generation poll failed", error);
+        toast.error("[workspace] polling selhaval: " + (error instanceof Error ? error.message : "unknown"));
       }
     };
 

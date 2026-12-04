@@ -30,3 +30,27 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+.mcp.json
+.agentsroom/handoff-transcript-*.txt
+.agentsroom/handoff-summary-*.md
+.agentsroom/fork-context-*.txt
+.agentsroom/transfer-context-*.txt
+.agentsroom/handoff-context-*.txt
+
+# AgentsRoom: ignore cache and runtime, keep memory and config
+.agentsroom/*
+.agentsroom/*-cache.json
+.agentsroom/*-personal.json
+.agentsroom/agents-local.json
+.agentsroom/*.migrated.json
+.agentsroom/sessions/
+.agentsroom/team-runs/
+.agentsroom/agent-mail/
+.agentsroom/backlog-attachments/
+
+# Keep project memory and config as tracked
+!.agentsroom/memory/
+!.agentsroom/memory/INDEX.md
+!.agentsroom/memory/.sync.json
+!.agentsroom/project.json
+!.agentsroom/.gitignore

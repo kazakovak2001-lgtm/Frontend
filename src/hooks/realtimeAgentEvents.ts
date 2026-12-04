@@ -85,17 +85,31 @@ export type WorkspaceRealtimeSnapshotPatch = Partial<
  * increment, since the backend does not report what fraction of the whole
  * run that one step represents.
  */
+/**
+ * Map pipeline events to generation events for compatibility.
+ * Backend currently emits pipeline.*, frontend legacy code expects generation.*.
+ * This mapping ensures realtime snapshot stays accurate during generation.
+ */
+function mapGenerationEvent(type: string): string | null {
+  if (type === "pipeline.started") return "generation.started";
+  if (type === "pipeline.completed") return "generation.completed";
+  if (type === "pipeline.failed") return "generation.failed";
+  return null;
+}
+
 export function reduceRealtimeSnapshotPatch(
   type: string,
   payload: RealtimeEventPayload,
 ): WorkspaceRealtimeSnapshotPatch | undefined {
-  if (type === "pipeline.started" || type === "generation.started") {
+  // Handle generation events (both direct and mapped from pipeline events)
+  const genType = mapGenerationEvent(type) ?? type;
+  if (genType === "generation.started") {
     return { status: "running", progress: 0 };
   }
-  if (type === "pipeline.completed" || type === "generation.completed") {
+  if (genType === "generation.completed") {
     return { status: "completed", progress: 100 };
   }
-  if (type === "pipeline.failed" || type === "generation.failed") {
+  if (genType === "generation.failed") {
     return { status: "failed" };
   }
   if (type === "step.started" || type === "step.completed") {

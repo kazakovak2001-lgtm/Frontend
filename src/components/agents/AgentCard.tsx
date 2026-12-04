@@ -4,10 +4,11 @@ import { StatusBadge } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
 import { Bot } from "lucide-react";
 import type { Agent } from "@/types";
-import { AGENT_ICONS } from "@/constants";
+import { getAgentRoleIcon, AGENT_ICONS } from "@/constants";
 
 export function AgentCard({ agent }: { agent: Agent & { errors?: string[] } }) {
-  const Icon = AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] ?? Bot;
+  // Use robust role-based icon mapping with fallback to Bot
+  const Icon = getAgentRoleIcon(agent.role) ?? AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] ?? Bot;
   const hasProgress = typeof agent.progress === "number";
 
   return (

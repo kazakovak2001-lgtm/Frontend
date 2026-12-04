@@ -14,11 +14,40 @@ import {
   Gauge,
   Shield,
   CheckCircle,
+  Bot,
+  Code,
+  Layers,
+  Cpu,
+  Wrench,
+  Search,
+  Eye,
+  ScrollText,
 } from "lucide-react";
 
 export const APP_NAME = "Roblox AI Studio";
 
+/**
+ * Mapping of agent role IDs to their specific Lucide icons.
+ * This ensures each agent role has a unique, meaningful icon.
+ * Falls back to Bot icon if role is unknown.
+ */
+export const AGENT_ROLE_ICONS = {
+  planner: Map,
+  designer: Palette,
+  builder: Boxes,
+  lua: Code2,
+  gui: LayoutDashboard,
+  qa: ShieldCheck,
+  security: Lock,
+  documentation: FileText,
+} as const;
+
+/**
+ * All available agent icons for generic use.
+ * Includes role-specific icons plus additional utility icons.
+ */
 export const AGENT_ICONS = {
+  // Role-specific icons (from AGENT_ROLE_ICONS)
   Map,
   Palette,
   Boxes,
@@ -27,13 +56,33 @@ export const AGENT_ICONS = {
   ShieldCheck,
   Lock,
   FileText,
+  // Additional utility icons
   Target,
   TrendingUp,
   BookOpen,
   Gauge,
   Shield,
   CheckCircle,
+  Bot,
+  Code,
+  Layers,
+  Cpu,
+  Wrench,
+  Search,
+  Eye,
+  ScrollText,
 } as const;
+
+// Type for the agent role icon keys
+export type AgentRoleIconKey = keyof typeof AGENT_ROLE_ICONS;
+
+/**
+ * Get the icon component for an agent role.
+ * Falls back to Bot icon if role is not recognized.
+ */
+export function getAgentRoleIcon(role: string) {
+  return AGENT_ROLE_ICONS[role as AgentRoleIconKey] ?? Bot;
+}
 
 export const GAME_TYPES = [
   "Mining Simulator",

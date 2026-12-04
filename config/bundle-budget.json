@@ -10,6 +10,14 @@
     "maxClientJsChunkGzipBytes": 145000,
     "maxClientCssBytes": 105000
   },
+  "lazyChunks": {
+    "terminal": {
+      "match": "TerminalPanel-",
+      "maxJsBytes": 360000,
+      "maxJsGzipBytes": 92000,
+      "maxCssBytes": 6000
+    }
+  },
   "baseline": {
     "sourceCommit": "1caf85ba73eb3c4ff927316dbaab4bb3274cd9e1",
     "measuredAt": "2026-07-28",

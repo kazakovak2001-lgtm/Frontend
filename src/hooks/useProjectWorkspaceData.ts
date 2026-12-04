@@ -4,7 +4,11 @@ import {
   loadWorkspaceReadModel,
   type WorkspaceReadModel,
 } from "@/services/workspaceReadModel";
-import { createProjectRequestGuard } from "@/services/projectRequestGuard";
+import {
+  createProjectRequestGuard,
+  type ProjectRequestGuard,
+  type ProjectRequestToken,
+} from "@/services/projectRequestGuard";
 
 /**
  * React Query klíč pro workspace data.
@@ -33,7 +37,12 @@ export interface ProjectWorkspaceDataState {
 export function useProjectWorkspaceData(
   projectId: string,
 ): ProjectWorkspaceDataState {
-  const guardRef = useRef(createProjectRequestGuard(projectId));
+  // Guard je inicializován jednou a stabilní kvůli useRef
+  const guardRef = useRef<ProjectRequestGuard | null>(null);
+  if (guardRef.current === null) {
+    guardRef.current = createProjectRequestGuard(projectId);
+  }
+
   const queryClient = useQueryClient();
 
   // Query pro načítání dat
@@ -62,23 +71,24 @@ export function useProjectWorkspaceData(
   const error = queryError instanceof Error ? queryError.message : undefined;
 
   // Reset guardu při změně projectId
+  const guard = guardRef.current;
   useEffect(() => {
-    guardRef.current.setActiveProject(projectId);
+    guard.setActiveProject(projectId);
     return () => {
-      guardRef.current.invalidate();
+      guard.invalidate();
     };
-  }, [projectId]);
+  }, [projectId, guard]);
 
   // Refresh metoda - manuální refresh nebo po mutaci
   const refresh = useCallback(async () => {
-    const token = guardRef.current.begin(projectId);
+    const token = guardRef.current!.begin(projectId);
 
     try {
       const result = await queryClient.fetchQuery({
         queryKey: workspaceQueryKey(projectId),
         queryFn: async () => {
           const next = await loadWorkspaceReadModel(projectId);
-          if (!guardRef.current.isCurrent(token)) {
+          if (!guardRef.current!.isCurrent(token)) {
             return data; // Nepoužít zastaralé data
           }
           return next;
@@ -87,12 +97,12 @@ export function useProjectWorkspaceData(
         staleTime: 0,
       });
 
-      if (guardRef.current.isCurrent(token)) {
+      if (guardRef.current!.isCurrent(token)) {
         return result;
       }
       return data;
     } catch (cause) {
-      if (guardRef.current.isCurrent(token)) {
+      if (guardRef.current!.isCurrent(token)) {
         const message =
           cause instanceof Error
             ? cause.message
@@ -127,7 +137,7 @@ export function useProjectWorkspaceData(
     }
   }, [error, resetOnError]);
 
-  const refreshing = refreshingRaw === undefined ? false : true;
+  const refreshing = refreshingRaw;
 
   return {
     data,
@@ -135,7 +145,7 @@ export function useProjectWorkspaceData(
     refreshing,
     error,
     refresh: async () => {
-      guardRef.current.invalidate(); // Invalidiovat guard před novým fetch
+      guardRef.current!.invalidate(); // Invalidiovat guard před novým fetch
       return refresh();
     },
   };

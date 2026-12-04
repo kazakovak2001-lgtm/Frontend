@@ -273,7 +273,6 @@ export function ChatPanel({
         {onSuggestProposal && proposals.pending.length > 0 && (
           <div className="mb-3">
             <ChatProposalStrip
-              project={project}
               proposals={proposals.pending}
               busy={proposals.busy}
               onApprove={proposals.approve}

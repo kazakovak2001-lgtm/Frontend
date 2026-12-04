@@ -51,7 +51,7 @@ function StatItem({
 function DashboardPage() {
   const { projects, duplicateProject, deleteProject } = useProjects();
   const { user } = useAuth();
-  const [agentCount, setAgentCount] = useState(0);
+  const [agentCount, setAgentCount] = useState<number | null>(null);
   const [prompt, setPrompt] = useState("");
   const [genre, setGenre] = useState<GenrePreset>("Simulator");
   const navigate = useNavigate();
@@ -67,7 +67,11 @@ function DashboardPage() {
     backendApi.workspace
       .agents()
       .then((agents) => setAgentCount(agents.length))
-      .catch((error) => console.warn("[dashboard] agent load failed", error));
+      .catch((error) => {
+        console.warn("[dashboard] agent load failed", error);
+        setAgentCount(null);
+        toast.error("[dashboard] Nelze načíst seznam agentů");
+      });
   }, []);
 
   const generating = projects.filter((p) => p.status === "generating").length;
@@ -120,7 +124,11 @@ function DashboardPage() {
         />
         <StatItem icon={Bot} label="Generating" value={String(generating)} />
         <StatItem icon={Rocket} label="Exported" value={String(exported)} />
-        <StatItem icon={Activity} label="Agents" value={String(agentCount)} />
+        <StatItem
+            icon={Activity}
+            label="Agents"
+            value={agentCount === null ? "—" : String(agentCount)}
+          />
       </Card>
 
       {/* Quick Start prompt box */}
