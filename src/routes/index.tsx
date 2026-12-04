@@ -171,24 +171,15 @@ function LandingHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Logo />
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
-          <a
-            href="#features"
-            className="transition-colors hover:text-foreground"
-          >
-            Features
-          </a>
-          <a href="#how" className="transition-colors hover:text-foreground">
-            How it works
-          </a>
-          <a
-            href="#pricing"
-            className="transition-colors hover:text-foreground"
-          >
-            Pricing
-          </a>
-          <a href="#faq" className="transition-colors hover:text-foreground">
-            FAQ
-          </a>
+          {NAV.map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className="transition-colors hover:text-foreground"
+            >
+              {label}
+            </a>
+          ))}
         </nav>
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" className="hidden sm:inline-flex">
@@ -203,6 +194,30 @@ function LandingHeader() {
         </div>
       </div>
     </header>
+  );
+}
+
+const NAV = [
+  ["#features", "Features"],
+  ["#how", "How it works"],
+  ["#pricing", "Pricing"],
+  ["#faq", "FAQ"],
+] as const;
+
+function SectionHeading({
+  children,
+  sub,
+}: {
+  children: React.ReactNode;
+  sub?: string;
+}) {
+  return (
+    <div className="mx-auto max-w-2xl text-center">
+      <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+        {children}
+      </h2>
+      {sub && <p className="mt-4 text-muted-foreground">{sub}</p>}
+    </div>
   );
 }
 
@@ -309,15 +324,10 @@ function LandingPage() {
         id="features"
         className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Everything you need to{" "}
-            <span className="text-gradient">ship faster</span>
-          </h2>
-          <p className="mt-4 text-muted-foreground">
-            A full studio designed around an AI-first game development workflow.
-          </p>
-        </div>
+        <SectionHeading sub="A full studio designed around an AI-first game development workflow.">
+          Everything you need to{" "}
+          <span className="text-gradient">ship faster</span>
+        </SectionHeading>
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {BENEFITS.map((b) => (
             <div
@@ -337,14 +347,9 @@ function LandingPage() {
       {/* How it works */}
       <section id="how" className="border-y border-border/40 bg-card/30">
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              How it works
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              Four steps from idea to playable game.
-            </p>
-          </div>
+          <SectionHeading sub="Four steps from idea to playable game.">
+            How it works
+          </SectionHeading>
           <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s) => (
               <div
@@ -367,14 +372,9 @@ function LandingPage() {
         id="pricing"
         className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Simple, transparent pricing
-          </h2>
-          <p className="mt-4 text-muted-foreground">
-            Placeholder plans — billing connects in a future release.
-          </p>
-        </div>
+        <SectionHeading sub="Placeholder plans — billing connects in a future release.">
+          Simple, transparent pricing
+        </SectionHeading>
         <div className="mt-14 grid gap-6 lg:grid-cols-3">
           {PRICING.map((p) => (
             <div

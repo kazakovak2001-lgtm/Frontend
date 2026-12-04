@@ -40,6 +40,26 @@ export const Route = createFileRoute("/settings")({
   component: SettingsPage,
 });
 
+function SettingRow({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{desc}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
 function SettingsPage() {
   const { user, updateUser } = useAuth();
   const [name, setName] = useState(user?.name ?? "");
@@ -169,15 +189,12 @@ function SettingsPage() {
               <Palette className="h-5 w-5 text-primary" />
               <h3 className="font-semibold">Preferences</h3>
             </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">Dark mode</p>
-                <p className="text-sm text-muted-foreground">
-                  Roblox AI Studio is optimized for dark mode.
-                </p>
-              </div>
+            <SettingRow
+              title="Dark mode"
+              desc="Roblox AI Studio is optimized for dark mode."
+            >
               <Switch checked={darkMode} onCheckedChange={setDarkMode} />
-            </div>
+            </SettingRow>
             <Separator className="bg-border/60" />
             <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
               <Bell className="h-4 w-4" /> Notifications
@@ -200,18 +217,14 @@ function SettingsPage() {
               },
             ].map((row, i, arr) => (
               <div key={row.key}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{row.label}</p>
-                    <p className="text-sm text-muted-foreground">{row.desc}</p>
-                  </div>
+                <SettingRow title={row.label} desc={row.desc}>
                   <Switch
                     checked={notif[row.key as keyof typeof notif]}
                     onCheckedChange={(v) =>
                       setNotif((p) => ({ ...p, [row.key]: v }))
                     }
                   />
-                </div>
+                </SettingRow>
                 {i < arr.length - 1 && (
                   <Separator className="mt-5 bg-border/60" />
                 )}
@@ -231,35 +244,29 @@ function SettingsPage() {
               <CreditCard className="h-5 w-5 text-primary" />
               <h3 className="font-semibold">Integrations &amp; Billing</h3>
             </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">API keys</p>
-                <p className="text-sm text-muted-foreground">
-                  Public API is in development; key generation is not enabled.
-                </p>
-              </div>
+            <SettingRow
+              title="API keys"
+              desc="Public API is in development; key generation is not enabled."
+            >
               <Badge
                 variant="outline"
                 className="border-warning/40 text-warning"
               >
                 Not configured
               </Badge>
-            </div>
+            </SettingRow>
             <Separator className="bg-border/60" />
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">Current plan</p>
-                <p className="text-sm text-muted-foreground">
-                  You are on the {user?.plan ?? "Free"} plan.
-                </p>
-              </div>
+            <SettingRow
+              title="Current plan"
+              desc={`You are on the ${user?.plan ?? "Free"} plan.`}
+            >
               <Badge
                 variant="outline"
                 className="border-primary/40 text-primary"
               >
                 {user?.plan ?? "Free"}
               </Badge>
-            </div>
+            </SettingRow>
             <Separator className="bg-border/60" />
             <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
               <Lock className="h-4 w-4" /> Billing provider is not configured in

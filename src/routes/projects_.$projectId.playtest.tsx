@@ -11,6 +11,7 @@ import { PageLoader } from "@/components/PageLoader";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { backendApi } from "@/services/backendApi";
 import { cn } from "@/lib/utils";
+import type { Project } from "@/types";
 
 export const Route = createFileRoute("/projects_/$projectId/playtest")({
   head: () => ({ meta: [{ title: "Playtest — Roblox AI Studio" }] }),
@@ -34,6 +35,30 @@ Players.PlayerAdded:Connect(function(player)
 \tprint(player.Name .. " joined")
 end)
 `;
+
+const RUN_ACTIONS = [
+  {
+    label: "Playtest simulation",
+    text: "Play",
+    Icon: Play,
+    primary: true,
+    call: (project: Project) => backendApi.workspace.playtest(project),
+  },
+  {
+    label: "Game simulation",
+    text: "Run server",
+    Icon: Zap,
+    primary: false,
+    call: (project: Project) => backendApi.workspace.simulation(project),
+  },
+  {
+    label: "World simulation",
+    text: "Run world simulation",
+    Icon: Globe2,
+    primary: false,
+    call: (project: Project) => backendApi.workspace.world(project),
+  },
+];
 
 const stamp = () => new Date().toLocaleTimeString();
 
@@ -113,42 +138,22 @@ function PlaytestPage() {
         </Button>
         <span className="px-2 text-sm font-medium">{project.name}</span>
         <div className="mx-1 h-5 w-px bg-border/60" />
-        <Button
-          size="sm"
-          disabled={busy}
-          onClick={() =>
-            void run("Playtest simulation", () =>
-              backendApi.workspace.playtest(project),
-            )
-          }
-          className="bg-gradient-primary text-primary-foreground"
-        >
-          <Play className="mr-1 h-4 w-4" /> Play
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() =>
-            void run("Game simulation", () =>
-              backendApi.workspace.simulation(project),
-            )
-          }
-        >
-          <Zap className="mr-1 h-4 w-4" /> Run server
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          disabled={busy}
-          onClick={() =>
-            void run("World simulation", () =>
-              backendApi.workspace.world(project),
-            )
-          }
-        >
-          <Globe2 className="mr-1 h-4 w-4" /> Run world simulation
-        </Button>
+        {RUN_ACTIONS.map(({ label, text, Icon, primary, call }) => (
+          <Button
+            key={label}
+            size="sm"
+            variant={primary ? undefined : "outline"}
+            disabled={busy}
+            onClick={() => void run(label, () => call(project))}
+            className={
+              primary
+                ? "bg-gradient-primary text-primary-foreground"
+                : undefined
+            }
+          >
+            <Icon className="mr-1 h-4 w-4" /> {text}
+          </Button>
+        ))}
         {busy && (
           <p role="status" className="text-xs text-muted-foreground">
             {running} in progress. Runs finish on the server.

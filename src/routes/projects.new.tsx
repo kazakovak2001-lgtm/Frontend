@@ -28,6 +28,38 @@ export const Route = createFileRoute("/projects/new")({
   component: NewProjectPage,
 });
 
+function SelectField({
+  id,
+  label,
+  value,
+  onChange,
+  options,
+}: {
+  id: string;
+  label: string;
+  value: string;
+  onChange: (e: React.ChangeEvent<HTMLSelectElement>) => void;
+  options: readonly string[];
+}) {
+  return (
+    <div className="space-y-1.5">
+      <Label htmlFor={id}>{label}</Label>
+      <select
+        id={id}
+        value={value}
+        onChange={onChange}
+        className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
+      >
+        {options.map((o) => (
+          <option key={o} value={o}>
+            {o}
+          </option>
+        ))}
+      </select>
+    </div>
+  );
+}
+
 function NewProjectPage() {
   const { createProject } = useProjects();
   const { setRun } = useWorkspace();
@@ -159,69 +191,37 @@ function NewProjectPage() {
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="game-type">Game type</Label>
-                <select
-                  id="game-type"
-                  value={gameType}
-                  onChange={(e) => setGameType(e.target.value)}
-                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
-                >
-                  {GAME_TYPES.map((t) => (
-                    <option key={t} value={t}>
-                      {t}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="difficulty">Difficulty</Label>
-                <select
-                  id="difficulty"
-                  value={difficulty}
-                  onChange={(e) => setDifficulty(e.target.value as Difficulty)}
-                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
-                >
-                  {DIFFICULTIES.map((d) => (
-                    <option key={d} value={d}>
-                      {d}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                id="game-type"
+                label="Game type"
+                value={gameType}
+                onChange={(e) => setGameType(e.target.value)}
+                options={GAME_TYPES}
+              />
+              <SelectField
+                id="difficulty"
+                label="Difficulty"
+                value={difficulty}
+                onChange={(e) => setDifficulty(e.target.value as Difficulty)}
+                options={DIFFICULTIES}
+              />
             </div>
 
             <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="players">Players</Label>
-                <select
-                  id="players"
-                  value={players}
-                  onChange={(e) => setPlayers(e.target.value)}
-                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
-                >
-                  {PLAYER_COUNTS.map((p) => (
-                    <option key={p} value={p}>
-                      {p}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="target-audience">Target audience</Label>
-                <select
-                  id="target-audience"
-                  value={audience}
-                  onChange={(e) => setAudience(e.target.value)}
-                  className="w-full rounded-xl border-border/60 bg-card/50 px-3 py-2 text-sm"
-                >
-                  {TARGET_AUDIENCES.map((a) => (
-                    <option key={a} value={a}>
-                      {a}
-                    </option>
-                  ))}
-                </select>
-              </div>
+              <SelectField
+                id="players"
+                label="Players"
+                value={players}
+                onChange={(e) => setPlayers(e.target.value)}
+                options={PLAYER_COUNTS}
+              />
+              <SelectField
+                id="target-audience"
+                label="Target audience"
+                value={audience}
+                onChange={(e) => setAudience(e.target.value)}
+                options={TARGET_AUDIENCES}
+              />
             </div>
 
             <Button
