@@ -121,6 +121,7 @@ const cases = [
     stage: "define",
     stageHeading: "Define the project",
     expectedToolHeading: "Definition intelligence",
+    toolsInDock: true,
     workflowRows: 1,
     contextPlacement: "side",
   },
@@ -141,6 +142,7 @@ const cases = [
     stage: "export",
     stageHeading: "Integrate and export",
     expectedToolHeading: "Project Versioning",
+    toolsInDock: true,
     workflowRows: 5,
     contextPlacement: "below",
   },
@@ -228,6 +230,10 @@ async function inspectViewport(browserInstance, testCase) {
       .getByRole("heading", { name: project.name })
       .waitFor({ timeout: 45_000 });
     await page.getByRole("heading", { name: testCase.stageHeading }).waitFor();
+    if (testCase.toolsInDock) {
+      // Technical tools live in a collapsed bottom dock; open it first.
+      await page.getByTestId("workspace-dev-dock-toggle").click();
+    }
     await page
       .getByText(testCase.expectedToolHeading, { exact: true })
       .waitFor();
@@ -272,6 +278,9 @@ async function inspectViewport(browserInstance, testCase) {
       const sideColumn =
         contextRail.closest("[data-workspace-side]") ?? contextRail;
       const sideRect = sideColumn.getBoundingClientRect();
+      const mainRect = (
+        stageCanvas.closest("[data-workspace-main]") ?? stageCanvas
+      ).getBoundingClientRect();
       const workflowRect = workflow.getBoundingClientRect();
 
       return {
@@ -301,6 +310,7 @@ async function inspectViewport(browserInstance, testCase) {
         canvas: toRect(canvasRect),
         contextRail: toRect(railRect),
         sideColumn: toRect(sideRect),
+        main: toRect(mainRect),
       };
 
       function toRect(value) {
@@ -353,11 +363,11 @@ async function inspectViewport(browserInstance, testCase) {
 
     if (testCase.contextPlacement === "side") {
       assert.ok(
-        metrics.contextRail.left >= metrics.canvas.right - 2,
+        metrics.sideColumn.left >= metrics.canvas.right - 2,
         `${testCase.name}: context rail is not beside the stage canvas`,
       );
       assert.ok(
-        Math.abs(metrics.sideColumn.top - metrics.canvas.top) < 16,
+        Math.abs(metrics.sideColumn.top - metrics.main.top) < 16,
         `${testCase.name}: context column top is misaligned`,
       );
     } else {

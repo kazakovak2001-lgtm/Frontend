@@ -42,7 +42,73 @@ const NAV_ITEMS = [
   { label: "Settings", to: "/settings", icon: SettingsIcon },
 ] as const;
 
-function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
+function UserMenu({ compact = false }: { compact?: boolean }) {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+
+  const handleLogout = async () => {
+    await logout();
+    await navigate({ to: "/" });
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <button
+          className={cn(
+            "flex items-center gap-2 rounded-xl transition-colors hover:bg-accent",
+            compact ? "p-1" : "p-1 pr-2",
+          )}
+          aria-label="Account menu"
+        >
+          <Avatar className="h-8 w-8">
+            <AvatarFallback className="bg-gradient-primary text-xs font-semibold text-primary-foreground">
+              {initials(user?.name ?? "User")}
+            </AvatarFallback>
+          </Avatar>
+          {!compact && (
+            <span className="hidden text-sm font-medium sm:inline">
+              {user?.name ?? "Developer"}
+            </span>
+          )}
+        </button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        align={compact ? "start" : "end"}
+        side={compact ? "right" : "bottom"}
+        className="w-52"
+      >
+        <DropdownMenuLabel>
+          <div className="flex flex-col">
+            <span>{user?.name ?? "Developer"}</span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {user?.email ?? "demo@studio.ai"}
+            </span>
+          </div>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/settings">Settings</Link>
+        </DropdownMenuItem>
+        <DropdownMenuItem
+          onClick={() => void handleLogout()}
+          className="text-destructive"
+        >
+          <LogOut className="mr-2 h-4 w-4" />
+          Log out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function SidebarContent({
+  onNavigate,
+  variant = "default",
+}: {
+  onNavigate?: () => void;
+  variant?: "default" | "workspace";
+}) {
   const pathname = useRouterState({ select: (s) => s.location.pathname });
   const { activeProjectId, snapshots } = useWorkspace();
   const live = activeProjectId ? snapshots[activeProjectId] : undefined;
@@ -50,7 +116,7 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-center">
-        <Logo />
+        <Logo showText={false} />
       </div>
       <nav className="flex-1 space-y-1 px-2.5 py-4">
         {NAV_ITEMS.map((item) => {
@@ -78,26 +144,39 @@ function SidebarContent({ onNavigate }: { onNavigate?: () => void }) {
           );
         })}
       </nav>
-      <div className="m-2.5 rounded-2xl glass p-2.5">
-        <Badge
-          variant="outline"
-          className={cn(
-            "w-full justify-center text-xs",
-            live?.connected
-              ? "border-success/30 bg-success/10 text-success"
-              : "border-cyan/30 bg-cyan/10 text-cyan",
-          )}
-        >
-          {live?.connected ? "Connected" : "Ready"}
-        </Badge>
-      </div>
+      {variant === "workspace" ? (
+        <div className="flex justify-center pb-3">
+          <UserMenu compact />
+        </div>
+      ) : (
+        <div className="m-2.5 rounded-2xl glass p-2.5">
+          <Badge
+            variant="outline"
+            className={cn(
+              "w-full justify-center text-xs",
+              live?.connected
+                ? "border-success/30 bg-success/10 text-success"
+                : "border-cyan/30 bg-cyan/10 text-cyan",
+            )}
+          >
+            {live?.connected ? "Connected" : "Ready"}
+          </Badge>
+        </div>
+      )}
     </div>
   );
 }
 
-export function AppLayout({ children }: { children: ReactNode }) {
+export function AppLayout({
+  children,
+  variant = "default",
+}: {
+  children: ReactNode;
+  variant?: "default" | "workspace";
+}) {
+  const isWorkspace = variant === "workspace";
   const [mobileOpen, setMobileOpen] = useState(false);
-  const { user, logout, isAuthenticated, isLoading } = useAuth();
+  const { isAuthenticated, isLoading } = useAuth();
   const { projects } = useProjects();
   const { runs, snapshots } = useWorkspace();
   const navigate = useNavigate();
@@ -133,11 +212,6 @@ export function AppLayout({ children }: { children: ReactNode }) {
     ].includes(run.status),
   );
 
-  const handleLogout = async () => {
-    await logout();
-    await navigate({ to: "/" });
-  };
-
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
       void navigate({ to: "/login" });
@@ -149,10 +223,15 @@ export function AppLayout({ children }: { children: ReactNode }) {
   }
 
   return (
-    <div className="min-h-screen w-full bg-background grid-bg">
+    <div
+      className={cn(
+        "min-h-screen w-full bg-background grid-bg",
+        isWorkspace && "xl:h-screen xl:min-h-0 xl:overflow-hidden",
+      )}
+    >
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[60px] border-r border-border/60 bg-sidebar lg:block">
-        <SidebarContent />
+        <SidebarContent variant={variant} />
       </aside>
 
       {/* Mobile sidebar */}
@@ -170,13 +249,26 @@ export function AppLayout({ children }: { children: ReactNode }) {
             >
               <X className="h-5 w-5" />
             </button>
-            <SidebarContent onNavigate={() => setMobileOpen(false)} />
+            <SidebarContent
+              variant={variant}
+              onNavigate={() => setMobileOpen(false)}
+            />
           </aside>
         </div>
       )}
 
-      <div className="lg:pl-[60px]">
-        <header className="sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/60 bg-background/70 px-4 backdrop-blur-xl">
+      <div
+        className={cn(
+          "lg:pl-[60px]",
+          isWorkspace && "flex min-h-screen flex-col xl:h-full xl:min-h-0",
+        )}
+      >
+        <header
+          className={cn(
+            "sticky top-0 z-20 flex h-16 items-center gap-3 border-b border-border/60 bg-background/70 px-4 backdrop-blur-xl",
+            isWorkspace && "lg:hidden",
+          )}
+        >
           <Button
             variant="ghost"
             size="icon"
@@ -255,45 +347,17 @@ export function AppLayout({ children }: { children: ReactNode }) {
               </DropdownMenuContent>
             </DropdownMenu>
 
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <button className="flex items-center gap-2 rounded-xl p-1 pr-2 transition-colors hover:bg-accent">
-                  <Avatar className="h-8 w-8">
-                    <AvatarFallback className="bg-gradient-primary text-xs font-semibold text-primary-foreground">
-                      {initials(user?.name ?? "User")}
-                    </AvatarFallback>
-                  </Avatar>
-                  <span className="hidden text-sm font-medium sm:inline">
-                    {user?.name ?? "Developer"}
-                  </span>
-                </button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align="end" className="w-52">
-                <DropdownMenuLabel>
-                  <div className="flex flex-col">
-                    <span>{user?.name ?? "Developer"}</span>
-                    <span className="text-xs font-normal text-muted-foreground">
-                      {user?.email ?? "demo@studio.ai"}
-                    </span>
-                  </div>
-                </DropdownMenuLabel>
-                <DropdownMenuSeparator />
-                <DropdownMenuItem asChild>
-                  <Link to="/settings">Settings</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => void handleLogout()}
-                  className="text-destructive"
-                >
-                  <LogOut className="mr-2 h-4 w-4" />
-                  Log out
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
+            <UserMenu />
           </div>
         </header>
 
-        <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
+        <main
+          className={
+            isWorkspace
+              ? "flex min-h-0 w-full flex-1 flex-col"
+              : "mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8"
+          }
+        >
           {children}
         </main>
       </div>

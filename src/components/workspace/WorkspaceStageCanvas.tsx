@@ -1,5 +1,4 @@
 import {
-  Bot,
   ChevronDown,
   Download,
   History,
@@ -7,10 +6,8 @@ import {
   RefreshCw,
   Settings2,
 } from "lucide-react";
-import { AgentCard } from "@/components/agents/AgentCard";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
-import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -18,6 +15,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { GameCreationWindows } from "@/components/workspace/GameCreationWindows";
 import type { GameCreationWindow } from "@/components/workspace/gameCreationWindow";
+import { WorkspaceAgentPipeline } from "@/components/workspace/WorkspaceAgentPipeline";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
 import { WorkspaceRepairPanel } from "@/components/workspace/WorkspaceRepairPanel";
 import { WorkspaceRunSummary } from "@/components/workspace/WorkspaceRunSummary";
@@ -34,7 +32,7 @@ import {
   studioBridgeFieldMarker,
   type StudioBridgeFieldKey,
 } from "@/services/workspaceStudioBridgeFields";
-import type { Agent, LogEntry, Project } from "@/types";
+import type { Agent, Project } from "@/types";
 import { formatDate } from "@/utils/format";
 import { cn } from "@/lib/utils";
 
@@ -52,10 +50,8 @@ export function WorkspaceStageCanvas({
   project,
   workspace,
   workspaceRefreshing,
-  realtimeConnected,
   currentStep,
   agents,
-  logs,
   activeRunStatus,
   progress,
   busy,
@@ -77,10 +73,8 @@ export function WorkspaceStageCanvas({
   project: Project;
   workspace?: WorkspaceReadModel;
   workspaceRefreshing: boolean;
-  realtimeConnected: boolean;
   currentStep?: string;
   agents: Agent[];
-  logs: LogEntry[];
   activeRunStatus?: string;
   progress: number;
   busy?: string;
@@ -206,13 +200,6 @@ export function WorkspaceStageCanvas({
             </Card>
           </div>
         </div>
-
-        <ToolSection
-          title="Definition intelligence"
-          description="Use existing knowledge, design and agent-memory services to strengthen the brief before generation."
-        >
-          <WorkspaceModules project={project} stage="define" />
-        </ToolSection>
       </StageSection>
     );
   }
@@ -233,97 +220,7 @@ export function WorkspaceStageCanvas({
           latestExecution={workspace?.latestExecution}
         />
 
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]">
-          <Card className="border-border/60 bg-card/50 p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Generation agents</h2>
-                <p className="text-sm text-muted-foreground">
-                  Live agents take precedence over the persisted registry.
-                </p>
-              </div>
-              <Badge variant="outline" className="border-border/60">
-                {agents.length} agents
-              </Badge>
-            </div>
-            {agents.length ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {agents.map((agent) => (
-                  <AgentCard key={agent.id} agent={agent} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon={<Bot className="h-6 w-6" />}
-                title="No agents reported"
-                description="Start generation to receive live agent activity."
-              />
-            )}
-          </Card>
-
-          <Card className="border-border/60 bg-card/50 p-4">
-            <div className="mb-3 flex items-center justify-between gap-3 px-2">
-              <div>
-                <h2 className="font-semibold">Live activity</h2>
-                <p className="text-xs text-muted-foreground">
-                  Socket.IO project events for the current session.
-                </p>
-              </div>
-              <Badge
-                variant="outline"
-                className={
-                  realtimeConnected
-                    ? "border-success/40 text-success"
-                    : "border-warning/40 text-warning"
-                }
-              >
-                {realtimeConnected ? "Connected" : "Offline"}
-              </Badge>
-            </div>
-            {logs.length ? (
-              <div className="max-h-[48vh] space-y-1 overflow-auto font-mono text-xs">
-                {logs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="flex gap-3 rounded-lg px-2 py-1.5 hover:bg-accent/50"
-                  >
-                    <span className="text-muted-foreground/60">
-                      {new Date(log.timestamp).toLocaleTimeString()}
-                    </span>
-                    <span
-                      className={cn(
-                        "uppercase",
-                        log.level === "error"
-                          ? "text-destructive"
-                          : log.level === "warning"
-                            ? "text-warning"
-                            : log.level === "success"
-                              ? "text-success"
-                              : "text-muted-foreground",
-                      )}
-                    >
-                      [{log.level}]
-                    </span>
-                    <span>{log.message}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                {realtimeConnected
-                  ? "Connected. Pipeline events will appear here."
-                  : "Realtime connection is unavailable."}
-              </p>
-            )}
-          </Card>
-        </div>
-
-        <ToolSection
-          title="Generation controls"
-          description="Plan agent execution, inspect the DAG, compile the project and assemble Lua through the existing backend services."
-        >
-          <WorkspaceModules project={project} stage="build" />
-        </ToolSection>
+        <WorkspaceAgentPipeline agents={agents} />
       </StageSection>
     );
   }
@@ -626,13 +523,6 @@ export function WorkspaceStageCanvas({
             />
           </div>
         </details>
-
-        <ToolSection
-          title="Version checkpoints"
-          description="Persist and inspect named backend snapshots before Studio delivery or release promotion."
-        >
-          <WorkspaceModules project={project} stage="export" />
-        </ToolSection>
       </StageSection>
     );
   }
@@ -737,13 +627,6 @@ export function WorkspaceStageCanvas({
           </div>
         </Card>
       </div>
-
-      <ToolSection
-        title="Operations and diagnostics"
-        description="Inspect system health, analytics, workers, queues, registry versions and execution traces."
-      >
-        <WorkspaceModules project={project} stage="operate" />
-      </ToolSection>
     </StageSection>
   );
 }
@@ -846,26 +729,6 @@ function StageSection({
       </div>
       {children}
     </section>
-  );
-}
-
-function ToolSection({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="font-semibold">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </div>
   );
 }
 

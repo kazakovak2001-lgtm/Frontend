@@ -2,6 +2,7 @@ import type { ComponentType } from "react";
 import {
   Activity,
   Blocks,
+  Check,
   Download,
   FileCheck2,
   Settings2,
@@ -94,23 +95,14 @@ export function WorkspaceWorkflowRail({
 }) {
   return (
     <nav aria-label="Project workflow" className="min-w-0">
-      <ol className="flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1">
+      <ol className="flex flex-col gap-1.5 rounded-2xl border border-border/60 bg-card/50 p-1.5 sm:flex-row sm:flex-wrap sm:items-center sm:gap-1 sm:rounded-full">
         {STAGES.map((stage, index) => {
-          const Icon = stage.icon;
           const status = statuses[stage.id] ?? "idle";
           const selected = activeStage === stage.id;
+          const done = status === "ready" && !selected;
 
           return (
-            <li key={stage.id} className="flex items-center gap-1 sm:w-auto">
-              {index > 0 && (
-                <span
-                  aria-hidden
-                  className={cn(
-                    "hidden h-px w-4 sm:block sm:w-6",
-                    status === "blocked" ? "bg-border/40" : "bg-primary/40",
-                  )}
-                />
-              )}
+            <li key={stage.id} className="sm:w-auto">
               <button
                 type="button"
                 title={stage.description}
@@ -119,37 +111,31 @@ export function WorkspaceWorkflowRail({
                 className={cn(
                   "flex w-full items-center gap-2 rounded-full border px-3 py-1.5 text-sm transition-colors sm:w-auto",
                   selected
-                    ? "border-primary/50 bg-primary/15 text-primary"
-                    : "border-border/60 text-muted-foreground hover:border-primary/30 hover:text-foreground",
+                    ? "border-primary/50 bg-primary/15 text-foreground"
+                    : "border-transparent text-muted-foreground hover:bg-accent/60 hover:text-foreground",
                   status === "blocked" && !selected && "opacity-60",
                 )}
               >
-                <Icon className="h-3.5 w-3.5" />
-                <span className="font-medium">
-                  {index + 1}. {stage.label}
+                <span
+                  className={cn(
+                    "flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-semibold",
+                    selected
+                      ? "bg-primary text-primary-foreground"
+                      : done
+                        ? "bg-success/20 text-success"
+                        : "bg-muted text-muted-foreground",
+                  )}
+                  aria-hidden
+                >
+                  {done ? <Check className="h-3 w-3" /> : index + 1}
                 </span>
-                <StageDot status={status} />
+                <span className="font-medium">{stage.label}</span>
+                <span className="sr-only">{status}</span>
               </button>
             </li>
           );
         })}
       </ol>
     </nav>
-  );
-}
-
-function StageDot({ status }: { status: WorkspaceStageStatus }) {
-  return (
-    <span
-      role="img"
-      aria-label={status}
-      className={cn(
-        "h-1.5 w-1.5 rounded-full",
-        status === "active" && "bg-primary",
-        status === "ready" && "bg-success",
-        status === "blocked" && "bg-warning",
-        status === "idle" && "bg-muted-foreground/40",
-      )}
-    />
   );
 }

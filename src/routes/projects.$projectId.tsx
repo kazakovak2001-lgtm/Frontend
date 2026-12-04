@@ -1,31 +1,17 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import {
-  ArrowLeft,
-  Folder,
-  Gamepad2,
-  Play,
-  Radio,
-  MessageSquare,
-} from "lucide-react";
+import { Folder } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
-import { Badge } from "@/components/ui/badge";
-import {
-  Breadcrumb,
-  BreadcrumbItem,
-  BreadcrumbLink,
-  BreadcrumbList,
-  BreadcrumbPage,
-  BreadcrumbSeparator,
-} from "@/components/ui/breadcrumb";
-import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoader } from "@/components/PageLoader";
-import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
+import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
+import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
+import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
+import { buildWorkspaceBlockers } from "@/components/workspace/workspaceLogic";
 import {
   isGameCreationWindow,
   type GameCreationWindow,
@@ -105,7 +91,7 @@ function ProjectWorkspacePage() {
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
   const [mobileChatOpen, setMobileChatOpen] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
-  // The grid renders the pinned chat column only from `lg` up. Tracking the
+  // The pinned side panel (chat tab) exists only from `xl` up. Tracking the
   // same breakpoint in JS lets exactly one ChatPanel instance exist at a
   // time (grid column or drawer), so conversation state never forks between
   // two mounted instances and a breakpoint switch remounts the panel, which
@@ -148,7 +134,7 @@ function ProjectWorkspacePage() {
   }, [projectId]);
 
   useEffect(() => {
-    const mql = window.matchMedia("(min-width: 1024px)");
+    const mql = window.matchMedia("(min-width: 1280px)");
     const onChange = () => setIsDesktopViewport(mql.matches);
     mql.addEventListener("change", onChange);
     setIsDesktopViewport(mql.matches);
@@ -474,139 +460,96 @@ function ProjectWorkspacePage() {
   };
 
   return (
-    <AppLayout>
-      <Breadcrumb className="mb-4">
-        <BreadcrumbList>
-          <BreadcrumbItem>
-            <BreadcrumbLink asChild>
-              <Link to="/projects">Projects</Link>
-            </BreadcrumbLink>
-          </BreadcrumbItem>
-          <BreadcrumbSeparator />
-          <BreadcrumbItem>
-            <BreadcrumbPage>{project.name} workspace</BreadcrumbPage>
-          </BreadcrumbItem>
-        </BreadcrumbList>
-      </Breadcrumb>
-
-      <div className="mb-4 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-        <div>
-          <div className="flex flex-wrap items-center gap-3">
-            <h1 className="font-display text-2xl font-bold tracking-tight">
-              {project.name}
-            </h1>
-            <StatusBadge status={project.status} />
-            <Badge
-              variant="outline"
-              className={
-                realtime.snapshot.connected
-                  ? "border-success/40 text-success"
-                  : "border-warning/40 text-warning"
-              }
-            >
-              <Radio className="mr-1 h-3 w-3" />
-              {realtime.snapshot.connected
-                ? "Realtime connected"
-                : "Realtime offline"}
-            </Badge>
-          </div>
-          <p className="mt-1 line-clamp-1 max-w-2xl text-sm text-muted-foreground">
-            {project.description}
-          </p>
-        </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            onClick={() => void startGeneration()}
-            disabled={busy === "generate" || isGenerating}
-          >
-            <Play className="mr-1 h-4 w-4" />
-            {isGenerating ? "Generating…" : "Generate"}
-          </Button>
-          <Button variant="outline" asChild className="border-border/60">
-            <Link to="/projects/$projectId/playtest" params={{ projectId }}>
-              <Gamepad2 className="mr-1 h-4 w-4" /> Playtest
-            </Link>
-          </Button>
-          <CoverGeneratorDialog project={project} />
-          <Button variant="outline" asChild className="border-border/60">
-            <Link to="/projects">
-              <ArrowLeft className="mr-1 h-4 w-4" /> Back
-            </Link>
-          </Button>
-          {/* Mobile chat button — visible below lg where the grid has no chat column */}
-          <Button
-            variant="ghost"
-            size="icon"
-            className="xl:hidden"
-            onClick={() => setMobileChatOpen(true)}
-            aria-label="Open AI Co-pilot"
-          >
-            <MessageSquare className="h-5 w-5" />
-          </Button>
-        </div>
-      </div>
-
-      <div className="mb-6 rounded-2xl border border-border/60 bg-card/40 px-3 py-2">
-        <WorkspaceWorkflowRail
-          activeStage={activeStage}
-          statuses={stageStatuses}
-          onStageChange={(nextStage) => void selectStage(nextStage)}
-        />
-      </div>
-
-      {(workspaceError || (workspaceData?.degradedSources.length ?? 0) > 0) && (
-        <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm">
-          <p className="font-medium text-warning">Workspace data is degraded</p>
-          <p className="mt-1 text-muted-foreground">
-            {workspaceError ?? workspaceData?.degradedSources.join(" · ")}
-          </p>
-        </Card>
-      )}
-
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_minmax(300px,360px)]">
-        <main className="min-w-0">
-          <WorkspaceStageCanvas
+    <AppLayout variant="workspace">
+      <WorkspaceTopBar
+        project={project}
+        progress={progress}
+        isGenerating={isGenerating}
+        realtimeConnected={realtime.snapshot.connected}
+        generateDisabled={busy === "generate" || isGenerating}
+        onGenerate={() => void startGeneration()}
+        onOpenChat={() => setMobileChatOpen(true)}
+        stepper={
+          <WorkspaceWorkflowRail
             activeStage={activeStage}
-            project={project}
-            workspace={workspaceData}
-            workspaceRefreshing={workspaceRefreshing}
-            realtimeConnected={realtime.snapshot.connected}
-            currentStep={realtime.snapshot.currentStep}
-            agents={agents}
-            logs={realtime.logs}
-            activeRunStatus={activeRun?.status}
-            progress={progress}
-            busy={busy}
-            name={name}
-            description={description}
-            onNameChange={setName}
-            onDescriptionChange={setDescription}
-            onLoadManifest={() => void loadManifest()}
-            onDownloadManifest={() => void downloadManifest()}
-            onSyncStudio={() => void syncStudio()}
-            onRefresh={() => void refreshWorkspace()}
-            onSaveSettings={() => void saveSettings()}
-            onRemoveProject={() => setConfirmDelete(true)}
-            activeWindow={creationWindow ?? "concept"}
-            onWindowChange={(next) => void selectWindow(next)}
-            onSaveDesign={saveDesign}
-          />
-        </main>
-
-        <div className="space-y-4" data-workspace-side>
-          {isDesktopViewport && <ChatPanel project={project} />}
-          <WorkspaceContextRail
-            activeStage={activeStage}
-            projectStatus={project.status}
-            runStatus={activeRun?.status}
-            progress={progress}
-            currentStep={realtime.snapshot.currentStep}
-            realtimeConnected={realtime.snapshot.connected}
-            workspace={workspaceData}
-            recentActivity={realtime.logs}
-            refreshing={workspaceRefreshing}
-            onRefresh={() => void refreshWorkspace()}
+            statuses={stageStatuses}
             onStageChange={(nextStage) => void selectStage(nextStage)}
+          />
+        }
+      />
+
+      <div className="flex min-h-0 flex-1 flex-col xl:grid xl:grid-cols-[minmax(0,1fr)_380px]">
+        <div className="flex min-w-0 flex-col xl:min-h-0">
+          <div
+            data-workspace-main
+            className="px-4 py-6 sm:px-6 xl:min-h-0 xl:flex-1 xl:overflow-y-auto"
+          >
+            {(workspaceError ||
+              (workspaceData?.degradedSources.length ?? 0) > 0) && (
+              <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm">
+                <p className="font-medium text-warning">
+                  Workspace data is degraded
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {workspaceError ?? workspaceData?.degradedSources.join(" · ")}
+                </p>
+              </Card>
+            )}
+            <main className="min-w-0">
+              <WorkspaceStageCanvas
+                activeStage={activeStage}
+                project={project}
+                workspace={workspaceData}
+                workspaceRefreshing={workspaceRefreshing}
+                currentStep={realtime.snapshot.currentStep}
+                agents={agents}
+                activeRunStatus={activeRun?.status}
+                progress={progress}
+                busy={busy}
+                name={name}
+                description={description}
+                onNameChange={setName}
+                onDescriptionChange={setDescription}
+                onLoadManifest={() => void loadManifest()}
+                onDownloadManifest={() => void downloadManifest()}
+                onSyncStudio={() => void syncStudio()}
+                onRefresh={() => void refreshWorkspace()}
+                onSaveSettings={() => void saveSettings()}
+                onRemoveProject={() => setConfirmDelete(true)}
+                activeWindow={creationWindow ?? "concept"}
+                onWindowChange={(next) => void selectWindow(next)}
+                onSaveDesign={saveDesign}
+              />
+            </main>
+          </div>
+          <WorkspaceDevDock
+            stage={activeStage}
+            project={project}
+            logs={realtime.logs}
+            realtimeConnected={realtime.snapshot.connected}
+          />
+        </div>
+
+        <div className="border-t border-border/60 xl:min-h-0 xl:border-l xl:border-t-0">
+          <WorkspaceSidePanel
+            project={project}
+            chatPinned={isDesktopViewport}
+            blockerCount={buildWorkspaceBlockers(workspaceData).length}
+            rail={
+              <WorkspaceContextRail
+                activeStage={activeStage}
+                projectStatus={project.status}
+                runStatus={activeRun?.status}
+                progress={progress}
+                currentStep={realtime.snapshot.currentStep}
+                realtimeConnected={realtime.snapshot.connected}
+                workspace={workspaceData}
+                recentActivity={realtime.logs}
+                refreshing={workspaceRefreshing}
+                onRefresh={() => void refreshWorkspace()}
+                onStageChange={(nextStage) => void selectStage(nextStage)}
+              />
+            }
           />
         </div>
       </div>

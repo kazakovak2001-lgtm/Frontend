@@ -4,6 +4,7 @@ import {
   WORKSPACE_MODULE_KEYS,
   WORKSPACE_MODULE_STAGES,
   buildWorkspaceBlockers,
+  formatReadinessTabLabel,
   describeRealtimeSnapshot,
   describeWorkspaceRun,
   getWorkspaceModuleKeys,
@@ -273,4 +274,10 @@ test("realtime snapshot description shows a terminal status without a stale/irre
     describeRealtimeSnapshot({ status: "failed", progress: 30 }),
     "failed",
   );
+});
+
+test("readiness tab label shows the blocker count only when there are blockers", () => {
+  assert.equal(formatReadinessTabLabel(0), "Readiness & Blockers");
+  assert.equal(formatReadinessTabLabel(1), "Readiness & Blockers (1)");
+  assert.equal(formatReadinessTabLabel(3), "Readiness & Blockers (3)");
 });

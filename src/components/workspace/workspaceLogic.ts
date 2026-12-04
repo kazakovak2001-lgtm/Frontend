@@ -103,6 +103,13 @@ export function getWorkspaceModuleKeys(
   return stage ? STAGE_MODULES[stage] : WORKSPACE_MODULE_KEYS;
 }
 
+/** Label of the Readiness tab in the side panel; the count is hidden at zero. */
+export function formatReadinessTabLabel(blockerCount: number): string {
+  return blockerCount > 0
+    ? `Readiness & Blockers (${blockerCount})`
+    : "Readiness & Blockers";
+}
+
 export function buildWorkspaceBlockers(
   workspace?: WorkspaceDecisionContext,
 ): string[] {
