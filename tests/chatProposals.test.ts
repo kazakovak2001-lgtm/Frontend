@@ -3,8 +3,8 @@ import { test } from "node:test";
 import {
   parseCoPilotProposals,
   buildProposalPatch,
-} from "../src/components/workspace/chatProposals";
-import type { Project } from "../src/types";
+} from "../src/components/workspace/chatProposalsCore.ts";
+import type { Project } from "../src/types/index.ts";
 
 const makeProject = (overrides: Partial<Project> = {}): Project => ({
   id: "proj-test",

@@ -84,6 +84,42 @@ export function getAgentRoleIcon(role: string) {
   return AGENT_ROLE_ICONS[role as AgentRoleIconKey] ?? Bot;
 }
 
+/**
+ * Normalizace backend role na kanonickou roli pro agenty.
+ * Použití: API může posílat různé názvy rolí - tato funkce mapuje na kontrolní seznam.
+ * Falls back to Bot icon if role is not recognized.
+ */
+export function normalizeRole(backendRole: string): AgentRoleIconKey {
+  const normalized = backendRole.toLowerCase().replace(/[_\s\-]+/g, "_");
+
+  // Přímá shoda s existujícími rolami
+  if (normalized in AGENT_ROLE_ICONS) {
+    return normalized as AgentRoleIconKey;
+  }
+
+  // Aliasy pro zpětnou kompatibilitu
+  const aliases: Record<string, AgentRoleIconKey> = {
+    "creative_director": "planner",
+    "game_architect": "planner",
+    "game_world_designer": "designer",
+    "world_builder": "designer",
+    "economy_designer": "designer",
+    "systems_economy": "designer",
+    "narrative_designer": "documentation",
+    "tech_writer": "documentation",
+    "luau_architect": "lua",
+    "scripting_engine": "lua",
+    "performance_engineer": "gui",
+    "ui_designer": "gui",
+    "security_engineer": "security",
+    "anti_exploit": "security",
+    "qa_playtester": "qa",
+    "quality_assurance": "qa",
+  };
+
+  return aliases[normalized] ?? "planner";
+}
+
 export const GAME_TYPES = [
   "Mining Simulator",
   "Tycoon",

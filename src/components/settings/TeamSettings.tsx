@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, UserPlus, Mail, X, Shield, Users, LogOut, Trash2 } from "lucide-react";
+import { Plus, UserPlus, Mail, X, Shield, Users, LogOut, Trash2, UserRound } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -300,7 +300,7 @@ export function TeamSettings() {
       <Card className="border-border/60 bg-card/50 p-6">
         <div className="flex items-center justify-between mb-4">
           <div className="flex items-center gap-2">
-            <User className="h-5 w-5 text-primary" />
+            <UserRound className="h-5 w-5 text-primary" />
             <h3 className="font-semibold">Členové ({members.length})</h3>
           </div>
           {canManage && (
@@ -330,7 +330,7 @@ export function TeamSettings() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="invite-role">Role</Label>
-                    <Select value={inviteRole} onValueChange={setInviteRole}>
+                    <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as TeamRole)}>
                       <SelectTrigger id="invite-role">
                         <SelectValue placeholder="Vybrat roli" />
                       </SelectTrigger>

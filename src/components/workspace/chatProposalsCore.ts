@@ -18,6 +18,10 @@ export interface ChatProposal {
   /** The exact field key inside that section. */
   field: string;
   /**
+   * Type of the proposal - "text" for string values, "list" for string[] values.
+   */
+  kind: "text" | "list";
+  /**
    * For text fields: the new value. For list fields: the new items.
    * An empty string / empty list clears the field on save.
    */
@@ -97,12 +101,15 @@ export function parseCoPilotProposals(text: string): ChatProposal[] {
     if (!current) return;
     const isList = current.list;
     if (isList) {
-      const items = current.value.map((line) => line.trim()).filter(Boolean);
+      const items = current.value
+        .map((line) => line.trim().replace(/^[-*•]\s+/, ""))
+        .filter(Boolean);
       if (items.length) {
         proposals.push({
           id: `prop_${Date.now()}_${current.key}_${Math.random().toString(36).slice(2, 6)}`,
           section: current.section,
           field: current.key,
+          kind: "list",
           value: items,
           reason: "From the co-pilot proposal block.",
         });
@@ -114,6 +121,7 @@ export function parseCoPilotProposals(text: string): ChatProposal[] {
           id: `prop_${Date.now()}_${current.key}_${Math.random().toString(36).slice(2, 6)}`,
           section: current.section,
           field: current.key,
+          kind: "text",
           value,
           reason: "From the co-pilot proposal block.",
         });
