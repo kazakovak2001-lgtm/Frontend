@@ -12,6 +12,14 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { formatRelativeTime } from "@/utils/format";
 
+function toCssUrl(url: string) {
+  const escaped = url.replace(
+    /["\\\n\r\f]/g,
+    (char) => `\\${char.charCodeAt(0).toString(16)} `,
+  );
+  return `url("${escaped}")`;
+}
+
 interface ProjectCardProps {
   project: Project;
   onDuplicate?: (id: string) => void;
@@ -35,7 +43,7 @@ export function ProjectCard({
           className="relative h-32 w-full bg-cover bg-center"
           style={{
             backgroundImage: project.coverUrl
-              ? `url(${project.coverUrl})`
+              ? toCssUrl(project.coverUrl)
               : `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
           }}
         >

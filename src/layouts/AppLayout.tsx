@@ -33,6 +33,7 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { describeRealtimeSnapshot } from "@/components/workspace/workspaceLogic";
 import { PageLoader } from "@/components/PageLoader";
+import type { ProjectDraftSearch } from "@/lib/projectDraftSearch";
 
 const NAV_ITEMS = [
   { label: "Dashboard", to: "/dashboard", icon: LayoutDashboard },
@@ -103,9 +104,11 @@ function UserMenu({ compact = false }: { compact?: boolean }) {
 }
 
 function SidebarContent({
+  compact = false,
   onNavigate,
   variant = "default",
 }: {
+  compact?: boolean;
   onNavigate?: () => void;
   variant?: "default" | "workspace";
 }) {
@@ -116,7 +119,7 @@ function SidebarContent({
   return (
     <div className="flex h-full flex-col">
       <div className="flex h-16 items-center justify-center">
-        <Logo showText={false} />
+        <Logo showText={!compact} />
       </div>
       <nav className="flex-1 space-y-1 px-2.5 py-4">
         {NAV_ITEMS.map((item) => {
@@ -133,18 +136,22 @@ function SidebarContent({
               onClick={onNavigate}
               title={item.label}
               className={cn(
-                "flex items-center justify-center rounded-xl px-2.5 py-2 text-muted-foreground transition-all",
+                "flex items-center gap-2 rounded-xl px-2.5 py-2 text-muted-foreground transition-all lg:justify-center",
                 active
                   ? "bg-primary/15 text-primary shadow-glow"
                   : "hover:bg-accent hover:text-foreground",
               )}
             >
-              <item.icon className="h-[18px] w-[18px]" />
+              <item.icon
+                aria-hidden="true"
+                className="h-[18px] w-[18px] shrink-0"
+              />
+              <span className="lg:sr-only">{item.label}</span>
             </Link>
           );
         })}
       </nav>
-      {variant === "workspace" ? (
+      {variant === "workspace" && compact ? (
         <div className="flex justify-center pb-3">
           <UserMenu compact />
         </div>
@@ -153,13 +160,19 @@ function SidebarContent({
           <Badge
             variant="outline"
             className={cn(
-              "w-full justify-center text-xs",
+              "w-full justify-center text-xs lg:px-0 lg:py-1",
               live?.connected
                 ? "border-success/30 bg-success/10 text-success"
                 : "border-cyan/30 bg-cyan/10 text-cyan",
             )}
           >
-            {live?.connected ? "Connected" : "Ready"}
+            <span
+              className="hidden h-2 w-2 rounded-full bg-current lg:block"
+              aria-hidden="true"
+            />
+            <span className="lg:sr-only">
+              {live?.connected ? "Connected" : "Ready"}
+            </span>
           </Badge>
         </div>
       )}
@@ -170,9 +183,11 @@ function SidebarContent({
 export function AppLayout({
   children,
   variant = "default",
+  projectDraft,
 }: {
   children: ReactNode;
   variant?: "default" | "workspace";
+  projectDraft?: ProjectDraftSearch;
 }) {
   const isWorkspace = variant === "workspace";
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -214,9 +229,13 @@ export function AppLayout({
 
   useEffect(() => {
     if (!isLoading && !isAuthenticated) {
-      void navigate({ to: "/login" });
+      void navigate({
+        to: "/login",
+        search: projectDraft ? { ...projectDraft, createProject: true } : {},
+        replace: Boolean(projectDraft),
+      });
     }
-  }, [isAuthenticated, isLoading, navigate]);
+  }, [isAuthenticated, isLoading, navigate, projectDraft]);
 
   if (isLoading || !isAuthenticated) {
     return <PageLoader label="Restoring your workspace…" />;
@@ -231,7 +250,7 @@ export function AppLayout({
     >
       {/* Desktop sidebar */}
       <aside className="fixed inset-y-0 left-0 z-30 hidden w-[60px] border-r border-border/60 bg-sidebar lg:block">
-        <SidebarContent variant={variant} />
+        <SidebarContent compact variant={variant} />
       </aside>
 
       {/* Mobile sidebar */}

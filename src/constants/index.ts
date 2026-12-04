@@ -8,6 +8,12 @@ import {
   ShieldCheck,
   Lock,
   FileText,
+  Target,
+  TrendingUp,
+  BookOpen,
+  Gauge,
+  Shield,
+  CheckCircle,
 } from "lucide-react";
 
 export const APP_NAME = "Roblox AI Studio";
@@ -21,6 +27,12 @@ export const AGENT_ICONS = {
   ShieldCheck,
   Lock,
   FileText,
+  Target,
+  TrendingUp,
+  BookOpen,
+  Gauge,
+  Shield,
+  CheckCircle,
 } as const;
 
 export const GAME_TYPES = [

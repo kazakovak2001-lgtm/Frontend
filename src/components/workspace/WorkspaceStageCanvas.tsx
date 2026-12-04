@@ -108,7 +108,7 @@ export function WorkspaceStageCanvas({
         title="Define the project"
         description="Clarify the game brief, inspect the persisted blueprint and continue the AI conversation."
       >
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
+        <div className="grid grid-cols-1 gap-6">
           <div className="space-y-6">
             {project.coverUrl ? (
               <Card className="overflow-hidden border-border/60 bg-card/50 p-0">

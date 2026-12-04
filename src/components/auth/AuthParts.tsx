@@ -3,19 +3,26 @@ import { Link } from "@tanstack/react-router";
 import { Eye, EyeOff } from "lucide-react";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
+import type { ProjectAuthSearch } from "@/lib/projectDraftSearch";
 
-export function AuthModeTabs({ active }: { active: "login" | "register" }) {
+export function AuthModeTabs({
+  active,
+  search,
+}: {
+  active: "login" | "register";
+  search: ProjectAuthSearch;
+}) {
   const base =
     "flex-1 rounded-lg px-3 py-2 text-center text-sm font-medium transition-colors";
   return (
-    <div
-      role="tablist"
+    <nav
+      aria-label="Authentication"
       className="mb-6 flex gap-1 rounded-xl border border-border/60 bg-card/50 p-1"
     >
       <Link
         to="/login"
-        role="tab"
-        aria-selected={active === "login"}
+        search={search}
+        aria-current={active === "login" ? "page" : undefined}
         className={cn(
           base,
           active === "login"
@@ -27,8 +34,8 @@ export function AuthModeTabs({ active }: { active: "login" | "register" }) {
       </Link>
       <Link
         to="/register"
-        role="tab"
-        aria-selected={active === "register"}
+        search={search}
+        aria-current={active === "register" ? "page" : undefined}
         className={cn(
           base,
           active === "register"
@@ -38,7 +45,7 @@ export function AuthModeTabs({ active }: { active: "login" | "register" }) {
       >
         Create account
       </Link>
-    </div>
+    </nav>
   );
 }
 

@@ -11,6 +11,7 @@ export interface RealtimeAgent {
   progress?: number;
   /** Icon name from backend (matches AGENT_ICONS keys), fallback to "Bot" */
   icon: string;
+  errors?: string[];
 }
 
 const KNOWN_AGENT_STATUSES = new Set<RealtimeAgent["status"]>([
@@ -45,6 +46,13 @@ export function normalizeAgentProgress(value: unknown): number | undefined {
  */
 export function mapAgent(raw: JsonRecord, index: number): RealtimeAgent {
   const id = String(raw.id ?? raw.agentId ?? raw.type ?? `agent-${index}`);
+  const errors = [
+    raw.error,
+    ...(Array.isArray(raw.errors) ? raw.errors : []),
+  ].filter(
+    (error): error is string =>
+      typeof error === "string" && error.trim() !== "",
+  );
   return {
     id,
     name: String(raw.name ?? raw.type ?? id),
@@ -55,5 +63,6 @@ export function mapAgent(raw: JsonRecord, index: number): RealtimeAgent {
     status: normalizeAgentStatus(raw.status),
     progress: normalizeAgentProgress(raw.progress),
     icon: String(raw.icon ?? raw.type ?? id),
+    errors: errors.length ? errors : undefined,
   };
 }
