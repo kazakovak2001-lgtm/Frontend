@@ -19,6 +19,9 @@ import { toast } from "sonner";
 interface Props {
   project: Project;
   trigger?: React.ReactNode;
+  /** External control for open state (for use without DialogTrigger) */
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
 }
 
 interface Variant {
@@ -166,13 +169,22 @@ function buildCoverSvg(name: string, v: Variant): string {
 </svg>`;
 }
 
-export function CoverGeneratorDialog({ project, trigger }: Props) {
+export function CoverGeneratorDialog({
+  project,
+  trigger,
+  open: controlledOpen,
+  onOpenChange: controlledOnOpenChange,
+}: Props) {
   const { updateProject } = useProjects();
-  const [open, setOpen] = useState(false);
+  const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
   const [name, setName] = useState(project.name);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000));
   const [saving, setSaving] = useState(false);
   const [styleId, setStyleId] = useState<StyleId>("random");
+
+  const isControlled = controlledOpen !== undefined;
+  const open = isControlled ? controlledOpen : uncontrolledOpen;
+  const setOpen = isControlled ? controlledOnOpenChange! : setUncontrolledOpen;
 
   const svg = useMemo(
     () => buildCoverSvg(name || project.name, styledVariant(styleId, seed)),
@@ -193,8 +205,88 @@ export function CoverGeneratorDialog({ project, trigger }: Props) {
     }
   };
 
+  const handleOpenChange = (value: boolean) => {
+    if (value === false) {
+      // Reset form state when closing
+      setName(project.name);
+      setStyleId("random");
+      setSeed(Math.floor(Math.random() * 1000));
+    }
+    setOpen(value);
+  };
+
+  // Render dialog without DialogTrigger when externally controlled
+  if (isControlled) {
+    return (
+      <Dialog open={open} onOpenChange={handleOpenChange}>
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle>Generate intro cover</DialogTitle>
+            <DialogDescription>
+              AI-styled logo &amp; title for your game. Regenerate until it feels
+              right, then save.
+            </DialogDescription>
+          </DialogHeader>
+
+          <div className="grid gap-4">
+            <div
+              className="aspect-video w-full overflow-hidden rounded-xl border border-border/60 bg-black/40 [&>svg]:h-full [&>svg]:w-full"
+              dangerouslySetInnerHTML={{ __html: svg }}
+            />
+            <div className="space-y-1.5">
+              <Label>Style</Label>
+              <div className="flex flex-wrap gap-2">
+                {STYLE_PRESETS.map((preset) => (
+                  <button
+                    key={preset.id}
+                    type="button"
+                    aria-pressed={styleId === preset.id}
+                    onClick={() => setStyleId(preset.id)}
+                    className={`rounded-full border px-3 py-1 text-xs font-medium transition-colors ${
+                      styleId === preset.id
+                        ? "border-primary bg-primary/15 text-primary"
+                        : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+                    }`}
+                  >
+                    {preset.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="cover-title">Game title</Label>
+              <Input
+                id="cover-title"
+                value={name}
+                onChange={(e) => setName(e.target.value)}
+                maxLength={40}
+              />
+            </div>
+          </div>
+
+          <DialogFooter className="gap-2 sm:justify-between">
+            <Button
+              variant="outline"
+              onClick={() => setSeed(Math.floor(Math.random() * 10000))}
+            >
+              <RefreshCw className="mr-1.5 h-4 w-4" /> Regenerate
+            </Button>
+            <Button
+              disabled={saving}
+              onClick={() => void handleSave()}
+              className="bg-gradient-primary text-primary-foreground"
+            >
+              <Download className="mr-1.5 h-4 w-4" /> Save cover
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+    );
+  }
+
+  // Original behavior with DialogTrigger
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         {trigger ?? (
           <Button className="bg-gradient-primary text-primary-foreground shadow-glow">
