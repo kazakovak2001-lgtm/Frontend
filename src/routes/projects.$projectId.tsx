@@ -288,7 +288,10 @@ function ProjectWorkspacePage() {
           await Promise.all([refreshProjects(), refreshWorkspace()]);
         }
       } catch (error) {
-        toast.error("[workspace] polling selhaval: " + (error instanceof Error ? error.message : "unknown"));
+        toast.error(
+          "[workspace] polling selhaval: " +
+            (error instanceof Error ? error.message : "unknown"),
+        );
       }
     };
 

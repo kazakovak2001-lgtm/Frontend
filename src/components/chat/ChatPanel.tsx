@@ -43,7 +43,10 @@ export function ChatPanel({
   // brief edits. A bare chat panel (e.g. a future dashboard preview) has
   // no brief to write to, so we only mount the strip when `onSaveDesign`
   // is provided.
-  const proposals = useCoPilotProposals(project, onSuggestProposal ?? (async () => {}));
+  const proposals = useCoPilotProposals(
+    project,
+    onSuggestProposal ?? (async () => {}),
+  );
 
   useEffect(() => {
     const viewport = messagesRef.current;
@@ -207,7 +210,13 @@ export function ChatPanel({
           </div>
         )}
         {messages.map((m) => (
-          <div key={m.id} className={cn("flex gap-3", m.role === "user" && "flex-row-reverse")}>
+          <div
+            key={m.id}
+            className={cn(
+              "flex gap-3",
+              m.role === "user" && "flex-row-reverse",
+            )}
+          >
             <Avatar className="h-8 w-8 shrink-0">
               <AvatarFallback
                 className={cn(

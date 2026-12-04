@@ -5,7 +5,7 @@ Ověřitelná kritéria dokončení pro Frontend redesign:
 1. **Workspace Layout:**
    - [ ] Levý sidebar má šířku 60px a nezahlcuje obrazovku.
    - [ ] AI Co-pilot je trvale přístupný na pravé straně v každé fázi projektu.
-   - [ ] Horní stepper obsahuje přesně 4 fáze (*Define, Build, Validate, Export*).
+   - [ ] Horní stepper obsahuje přesně 4 fáze (_Define, Build, Validate, Export_).
 
 2. **Dashboard:**
    - [ ] Komponenta `StudioCapabilities` je zcela odstraněna.

@@ -39,7 +39,10 @@ This creates a sense of progression.
   assert.equal(proposals[0].section, "gameConcept");
   assert.equal(proposals[0].value, "A game about exploring a magical forest.");
   assert.equal(proposals[1].field, "gameplayLoop");
-  assert.equal(proposals[1].value, "Discover hidden paths, collect artifacts, unlock new areas.");
+  assert.equal(
+    proposals[1].value,
+    "Discover hidden paths, collect artifacts, unlock new areas.",
+  );
 });
 
 test("parseCoPilotProposals extracts list field proposals", () => {
@@ -82,7 +85,10 @@ test("buildProposalPatch builds correct patch for text field", () => {
   const patch = buildProposalPatch(project, proposal);
   assert.ok(patch);
   assert.ok(patch?.gameConcept);
-  assert.equal((patch?.gameConcept as Record<string, string>).vision, "A cyberpunk cityscape");
+  assert.equal(
+    (patch?.gameConcept as Record<string, string>).vision,
+    "A cyberpunk cityscape",
+  );
 });
 
 test("buildProposalPatch clears field on empty value", () => {

@@ -1,5 +1,15 @@
 import { useCallback, useEffect, useState } from "react";
-import { Plus, UserPlus, Mail, X, Shield, Users, LogOut, Trash2, UserRound } from "lucide-react";
+import {
+  Plus,
+  UserPlus,
+  Mail,
+  X,
+  Shield,
+  Users,
+  LogOut,
+  Trash2,
+  UserRound,
+} from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -35,7 +45,10 @@ interface CurrentTeam {
 
 export function TeamSettings() {
   const { user, updateUser } = useAuth();
-  const [team, setTeam] = useState<CurrentTeam>({ team: null, membership: null });
+  const [team, setTeam] = useState<CurrentTeam>({
+    team: null,
+    membership: null,
+  });
   const [members, setMembers] = useState<TeamMember[]>([]);
   const [invitations, setInvitations] = useState<TeamInvitation[]>([]);
   const [loading, setLoading] = useState(true);
@@ -85,7 +98,11 @@ export function TeamSettings() {
       setInviteEmail("");
       toast.success("Pozvánka odeslána");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se odeslat pozvánku");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Nepodařilo se odeslat pozvánku",
+      );
     } finally {
       setInviting(false);
     }
@@ -98,18 +115,32 @@ export function TeamSettings() {
       setInvitations((prev) => prev.filter((i) => i.id !== invitationId));
       toast.success("Pozvánka zrušena");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se zrušit pozvánku");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Nepodařilo se zrušit pozvánku",
+      );
     }
   };
 
   const handleUpdateRole = async (userId: string, newRole: TeamRole) => {
     if (!team.team) return;
     try {
-      const updated = await backendApi.team.updateMemberRole(team.team.id, userId, newRole);
-      setMembers((prev) => prev.map((m) => (m.userId === userId ? updated : m)));
+      const updated = await backendApi.team.updateMemberRole(
+        team.team.id,
+        userId,
+        newRole,
+      );
+      setMembers((prev) =>
+        prev.map((m) => (m.userId === userId ? updated : m)),
+      );
       toast.success("Role aktualizována");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se aktualizovat roli");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Nepodařilo se aktualizovat roli",
+      );
     }
   };
 
@@ -121,7 +152,11 @@ export function TeamSettings() {
       setMembers((prev) => prev.filter((m) => m.userId !== userId));
       toast.success("Člen odstraněn");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se odstranit člena");
+      toast.error(
+        error instanceof Error
+          ? error.message
+          : "Nepodařilo se odstranit člena",
+      );
     }
   };
 
@@ -136,13 +171,16 @@ export function TeamSettings() {
       setMembers([]);
       setInvitations([]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se opustit tým");
+      toast.error(
+        error instanceof Error ? error.message : "Nepodařilo se opustit tým",
+      );
     }
   };
 
   const handleDeleteTeam = async () => {
     if (!team.team || !user) return;
-    if (!confirm("Tato akce je nevratná. Opravdu chcete smazat celý tým?")) return;
+    if (!confirm("Tato akce je nevratná. Opravdu chcete smazat celý tým?"))
+      return;
     try {
       await backendApi.team.deleteTeam(team.team.id);
       toast.success("Tým smazán");
@@ -151,7 +189,9 @@ export function TeamSettings() {
       setMembers([]);
       setInvitations([]);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se smazat tým");
+      toast.error(
+        error instanceof Error ? error.message : "Nepodařilo se smazat tým",
+      );
     }
   };
 
@@ -159,26 +199,51 @@ export function TeamSettings() {
     if (!name.trim() || !user) return;
     setSaving(true);
     try {
-      const newTeam = await backendApi.team.create({ name: name.trim(), description });
+      const newTeam = await backendApi.team.create({
+        name: name.trim(),
+        description,
+      });
       await loadTeam();
       updateUser({ ...user, teamId: newTeam.id, teamRole: "owner" });
       toast.success("Tým vytvořen");
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Nepodařilo se vytvořit tým");
+      toast.error(
+        error instanceof Error ? error.message : "Nepodařilo se vytvořit tým",
+      );
     } finally {
       setSaving(false);
     }
   };
 
-  const roleOptions: { value: TeamRole; label: string; description: string }[] = [
-    { value: "owner", label: "Vlastník", description: "Plná kontrola nad týmem, fakturací a nastavením" },
-    { value: "admin", label: "Admin", description: "Spravuje členy, projekty a nastavení týmu" },
-    { value: "member", label: "Člen", description: "Vytváří a upravuje projekty, vidí týmové aktivity" },
-    { value: "viewer", label: "Pozorovatel", description: "Jen pro čtení - vidí projekty a aktivitu týmu" },
-  ];
+  const roleOptions: { value: TeamRole; label: string; description: string }[] =
+    [
+      {
+        value: "owner",
+        label: "Vlastník",
+        description: "Plná kontrola nad týmem, fakturací a nastavením",
+      },
+      {
+        value: "admin",
+        label: "Admin",
+        description: "Spravuje členy, projekty a nastavení týmu",
+      },
+      {
+        value: "member",
+        label: "Člen",
+        description: "Vytváří a upravuje projekty, vidí týmové aktivity",
+      },
+      {
+        value: "viewer",
+        label: "Pozorovatel",
+        description: "Jen pro čtení - vidí projekty a aktivitu týmu",
+      },
+    ];
 
   const getRoleBadge = (role: TeamRole) => {
-    const variants: Record<TeamRole, "default" | "secondary" | "outline" | "destructive"> = {
+    const variants: Record<
+      TeamRole,
+      "default" | "secondary" | "outline" | "destructive"
+    > = {
       owner: "default",
       admin: "secondary",
       member: "outline",
@@ -207,12 +272,16 @@ export function TeamSettings() {
           <Shield className="mx-auto h-12 w-12 text-muted-foreground/50" />
           <h3 className="mt-4 text-lg font-semibold">Nemáte tým</h3>
           <p className="mt-2 text-sm text-muted-foreground max-w-md mx-auto">
-            Vytvořte tým a pozvěte spolupráce, abyste mohli sdílet projekty a spolupracovat v reálném čase.
-            Team collaboration je součástí Studio plánu ($99/měsíc).
+            Vytvořte tým a pozvěte spolupráce, abyste mohli sdílet projekty a
+            spolupracovat v reálném čase. Team collaboration je součástí Studio
+            plánu ($99/měsíc).
           </p>
           <Dialog>
             <DialogTrigger asChild>
-              <Button className="mt-6 bg-gradient-primary text-primary-foreground shadow-glow" disabled={saving}>
+              <Button
+                className="mt-6 bg-gradient-primary text-primary-foreground shadow-glow"
+                disabled={saving}
+              >
                 <Plus className="mr-2 h-4 w-4" /> Vytvořit tým
               </Button>
             </DialogTrigger>
@@ -220,7 +289,8 @@ export function TeamSettings() {
               <DialogHeader>
                 <DialogTitle>Vytvořit nový tým</DialogTitle>
                 <DialogDescription>
-                  Zadejte název a volitelný popis týmu. Budete automaticky nastaven jako vlastník.
+                  Zadejte název a volitelný popis týmu. Budete automaticky
+                  nastaven jako vlastník.
                 </DialogDescription>
               </DialogHeader>
               <div className="grid gap-4 py-4">
@@ -229,7 +299,10 @@ export function TeamSettings() {
                   <Input
                     id="team-name"
                     placeholder="Např. Moje Studio"
-                    onKeyDown={(e) => e.key === "Enter" && handleCreateTeam((e.target as HTMLInputElement).value)}
+                    onKeyDown={(e) =>
+                      e.key === "Enter" &&
+                      handleCreateTeam((e.target as HTMLInputElement).value)
+                    }
                   />
                 </div>
                 <div className="space-y-1.5">
@@ -241,12 +314,18 @@ export function TeamSettings() {
                 </div>
               </div>
               <DialogFooter>
-                <Button variant="outline" onClick={() => {}}>Zrušit</Button>
+                <Button variant="outline" onClick={() => {}}>
+                  Zrušit
+                </Button>
                 <Button
                   className="bg-gradient-primary text-primary-foreground shadow-glow"
                   onClick={() => {
-                    const nameInput = document.getElementById("team-name") as HTMLInputElement;
-                    const descInput = document.getElementById("team-desc") as HTMLInputElement;
+                    const nameInput = document.getElementById(
+                      "team-name",
+                    ) as HTMLInputElement;
+                    const descInput = document.getElementById(
+                      "team-desc",
+                    ) as HTMLInputElement;
                     void handleCreateTeam(nameInput.value, descInput.value);
                   }}
                   disabled={saving}
@@ -274,7 +353,9 @@ export function TeamSettings() {
               <h3 className="text-xl font-semibold">{team.team.name}</h3>
               <p className="text-sm text-muted-foreground">{team.team.slug}</p>
               {team.team.description && (
-                <p className="mt-1 text-sm text-muted-foreground">{team.team.description}</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {team.team.description}
+                </p>
               )}
             </div>
           </div>
@@ -314,7 +395,8 @@ export function TeamSettings() {
                 <DialogHeader>
                   <DialogTitle>Pozvat nového člena</DialogTitle>
                   <DialogDescription>
-                    Zadejte e-mailovou adresu a zvolte roli. Pozvaný obdrží e-mail s pozvánkou.
+                    Zadejte e-mailovou adresu a zvolte roli. Pozvaný obdrží
+                    e-mail s pozvánkou.
                   </DialogDescription>
                 </DialogHeader>
                 <div className="grid gap-4 py-4">
@@ -330,7 +412,10 @@ export function TeamSettings() {
                   </div>
                   <div className="space-y-1.5">
                     <Label htmlFor="invite-role">Role</Label>
-                    <Select value={inviteRole} onValueChange={(v) => setInviteRole(v as TeamRole)}>
+                    <Select
+                      value={inviteRole}
+                      onValueChange={(v) => setInviteRole(v as TeamRole)}
+                    >
                       <SelectTrigger id="invite-role">
                         <SelectValue placeholder="Vybrat roli" />
                       </SelectTrigger>
@@ -339,7 +424,9 @@ export function TeamSettings() {
                           <SelectItem key={role.value} value={role.value}>
                             <div className="flex flex-col">
                               <span className="font-medium">{role.label}</span>
-                              <span className="text-xs text-muted-foreground">{role.description}</span>
+                              <span className="text-xs text-muted-foreground">
+                                {role.description}
+                              </span>
                             </div>
                           </SelectItem>
                         ))}
@@ -348,7 +435,9 @@ export function TeamSettings() {
                   </div>
                 </div>
                 <DialogFooter>
-                  <Button variant="outline" onClick={() => setInviteEmail("")}>Zrušit</Button>
+                  <Button variant="outline" onClick={() => setInviteEmail("")}>
+                    Zrušit
+                  </Button>
                   <Button
                     className="bg-gradient-primary text-primary-foreground shadow-glow"
                     onClick={handleInvite}
@@ -362,7 +451,9 @@ export function TeamSettings() {
           )}
         </div>
         {members.length === 0 ? (
-          <p className="text-center text-sm text-muted-foreground py-4">Žádní členové</p>
+          <p className="text-center text-sm text-muted-foreground py-4">
+            Žádní členové
+          </p>
         ) : (
           <div className="space-y-3">
             {members.map((member) => (
@@ -378,45 +469,60 @@ export function TeamSettings() {
                   </Avatar>
                   <div>
                     <p className="font-medium">{member.user.name}</p>
-                    <p className="text-xs text-muted-foreground">{member.user.email}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {member.user.email}
+                    </p>
                   </div>
                   <div className="flex items-center gap-2">
                     {getRoleBadge(member.role)}
                     {member.userId === user.id && (
-                      <Badge variant="outline" className="bg-primary/10 text-primary">
+                      <Badge
+                        variant="outline"
+                        className="bg-primary/10 text-primary"
+                      >
                         Vy
                       </Badge>
                     )}
                   </div>
                 </div>
                 <div className="flex items-center gap-2">
-                  {canManage && member.userId !== user.id && member.role !== "owner" && (
-                    <>
-                      <Select value={member.role} onValueChange={(r: TeamRole) => void handleUpdateRole(member.userId, r)}>
-                        <SelectTrigger className="w-36" aria-label={`Role uživatele ${member.user.name}`}>
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {roleOptions
-                            .filter((r) => r.value !== "owner")
-                            .map((role) => (
-                              <SelectItem key={role.value} value={role.value}>
-                                {role.label}
-                              </SelectItem>
-                            ))}
-                        </SelectContent>
-                      </Select>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="text-destructive hover:bg-destructive/10"
-                        onClick={() => void handleRemoveMember(member.userId)}
-                        aria-label={`Odstranit člena ${member.user.name}`}
-                      >
-                        <X className="h-4 w-4" />
-                      </Button>
-                    </>
-                  )}
+                  {canManage &&
+                    member.userId !== user.id &&
+                    member.role !== "owner" && (
+                      <>
+                        <Select
+                          value={member.role}
+                          onValueChange={(r: TeamRole) =>
+                            void handleUpdateRole(member.userId, r)
+                          }
+                        >
+                          <SelectTrigger
+                            className="w-36"
+                            aria-label={`Role uživatele ${member.user.name}`}
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {roleOptions
+                              .filter((r) => r.value !== "owner")
+                              .map((role) => (
+                                <SelectItem key={role.value} value={role.value}>
+                                  {role.label}
+                                </SelectItem>
+                              ))}
+                          </SelectContent>
+                        </Select>
+                        <Button
+                          variant="ghost"
+                          size="icon"
+                          className="text-destructive hover:bg-destructive/10"
+                          onClick={() => void handleRemoveMember(member.userId)}
+                          aria-label={`Odstranit člena ${member.user.name}`}
+                        >
+                          <X className="h-4 w-4" />
+                        </Button>
+                      </>
+                    )}
                 </div>
               </div>
             ))}
@@ -429,7 +535,9 @@ export function TeamSettings() {
         <Card className="border-border/60 bg-card/50 p-6">
           <div className="flex items-center gap-2 mb-4">
             <Mail className="h-5 w-5 text-primary" />
-            <h3 className="font-semibold">Čekající pozvánky ({invitations.length})</h3>
+            <h3 className="font-semibold">
+              Čekající pozvánky ({invitations.length})
+            </h3>
           </div>
           <div className="space-y-3">
             {invitations.map((invitation) => (
@@ -444,11 +552,20 @@ export function TeamSettings() {
                   <div>
                     <p className="font-medium">{invitation.email}</p>
                     <p className="text-xs text-muted-foreground">
-                      Pozváno {new Date(invitation.invitedAt).toLocaleDateString("cs-CZ")} ·
-                      expirace {new Date(invitation.expiresAt).toLocaleDateString("cs-CZ")}
+                      Pozváno{" "}
+                      {new Date(invitation.invitedAt).toLocaleDateString(
+                        "cs-CZ",
+                      )}{" "}
+                      · expirace{" "}
+                      {new Date(invitation.expiresAt).toLocaleDateString(
+                        "cs-CZ",
+                      )}
                     </p>
                   </div>
-                  <Badge variant="outline" className="border-amber-400/40 text-amber-700">
+                  <Badge
+                    variant="outline"
+                    className="border-amber-400/40 text-amber-700"
+                  >
                     {invitation.status}
                   </Badge>
                   {getRoleBadge(invitation.role)}
@@ -479,11 +596,21 @@ export function TeamSettings() {
               className="p-4 rounded-lg border border-border/60 bg-background/50"
             >
               <div className="flex items-center gap-2 mb-2">
-                <Badge variant={role.value === "owner" ? "default" : role.value === "admin" ? "secondary" : "outline"}>
+                <Badge
+                  variant={
+                    role.value === "owner"
+                      ? "default"
+                      : role.value === "admin"
+                        ? "secondary"
+                        : "outline"
+                  }
+                >
                   {role.label}
                 </Badge>
               </div>
-              <p className="text-sm text-muted-foreground">{role.description}</p>
+              <p className="text-sm text-muted-foreground">
+                {role.description}
+              </p>
             </div>
           ))}
         </div>

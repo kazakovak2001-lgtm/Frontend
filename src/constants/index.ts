@@ -99,22 +99,22 @@ export function normalizeRole(backendRole: string): AgentRoleIconKey {
 
   // Aliasy pro zpětnou kompatibilitu
   const aliases: Record<string, AgentRoleIconKey> = {
-    "creative_director": "planner",
-    "game_architect": "planner",
-    "game_world_designer": "designer",
-    "world_builder": "designer",
-    "economy_designer": "designer",
-    "systems_economy": "designer",
-    "narrative_designer": "documentation",
-    "tech_writer": "documentation",
-    "luau_architect": "lua",
-    "scripting_engine": "lua",
-    "performance_engineer": "gui",
-    "ui_designer": "gui",
-    "security_engineer": "security",
-    "anti_exploit": "security",
-    "qa_playtester": "qa",
-    "quality_assurance": "qa",
+    creative_director: "planner",
+    game_architect: "planner",
+    game_world_designer: "designer",
+    world_builder: "designer",
+    economy_designer: "designer",
+    systems_economy: "designer",
+    narrative_designer: "documentation",
+    tech_writer: "documentation",
+    luau_architect: "lua",
+    scripting_engine: "lua",
+    performance_engineer: "gui",
+    ui_designer: "gui",
+    security_engineer: "security",
+    anti_exploit: "security",
+    qa_playtester: "qa",
+    quality_assurance: "qa",
   };
 
   return aliases[normalized] ?? "planner";

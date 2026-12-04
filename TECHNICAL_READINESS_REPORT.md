@@ -23,22 +23,26 @@ Frontend je připraven na implementaci většiny UX/UI změn z artefaktu Roblox 
 ### ✅ PŘIPRAVENÉ komponenty
 
 #### 1. AppLayout.tsx
+
 - **Stav**: ✅ Připraveno
 - **Co lze změnit**: Sidebar šířka (`w-64` → `w-16`)
 - **Testované**: Layout responsivnost je implementován
 
 #### 2. ProjectCard.tsx
+
 - **Stav**: ✅ Připraveno
 - **Co lze změnit**: Gradient na coverUrl
 - **Typování**: `coverUrl?: string` už existuje v Project typu
 - **Fallback**: Implementovat gradient fallback
 
 #### 3. dashboard.tsx
+
 - **Stav**: ✅ Připraveno
 - **Co lze změnit**: Odstranění StudioCapabilities
 - **QuickStart**: Může být přidán jako nová komponenta
 
 #### 4. projects.new.tsx
+
 - **Stav**: ✅ Připraveno
 - **Co lze změnit**: Layout na prompt-first, genre pilliky
 - **Form komponenty**: Už existují
@@ -48,18 +52,21 @@ Frontend je připraven na implementaci většiny UX/UI změn z artefaktu Roblox 
 ### ⚠️ ČÁSTIČNČ připravené
 
 #### 5. WorkspaceWorkflowRail.tsx
+
 - **Stav**: ⚠️ Vyžduje stage mapping
 - **Problem**: 5 fází → 4 fáze, nutná mapování na backend hodnoty
 - **Řešení**: Vytvořit stage mapping funkci
 - **Risk**: Realitimo snapshot může ukazovat nesprávné kroky
 
 #### 6. projects.$projectId.tsx
+
 - **Stav**: ⚠️ Vyžduje stage synchronizaci
 - **Problem**: Stage kontrola v `stageStatuses` objektu
 - **Řešení**: Stage mapping musí reflektovat nové názvy
 - **UI layout**: Připravený pro 3-sloupcový layout
 
 #### 7. ChatPanel.tsx
+
 - **Stav**: ⚠️ Potřebuje reposicionování
 - **Problem**: Aktuálně v define fázi v WorkspaceStageCanvas
 - **Řešení**: Přehrnout do Layoutu jako trvale viditelný panel
@@ -70,6 +77,7 @@ Frontend je připraven na implementaci většiny UX/UI změn z artefaktu Roblox 
 ### ❌ NEPŘIPRAVENÉ komponenty
 
 #### 8. QualityScorecard.tsx
+
 - **Stav**: ❌ Nutné vytvořit nové
 - **Práce**: Kompletní nová komponenta
 - **Data**: Závisí na quality payload z backendu
@@ -77,6 +85,7 @@ Frontend je připraven na implementaci většiny UX/UI změn z artefaktu Roblox 
 - **Náhradní řešení**: Může zůstat jako rozšíření WorkspaceModuleResult
 
 #### 9. Playtest Route
+
 - **Stav**: ❌ Nová funkce
 - **Práce**: 5 nových komponent
 - **Závislosti**: 3D engine, Luau editor
@@ -86,12 +95,12 @@ Frontend je připraven na implementaci většiny UX/UI změn z artefaktu Roblox 
 
 ## ROZPORY mezi UX specifikací a architekturou
 
-| Požadavek | UX Spec | Současná architektura | Rozpor | Řešení |
-|-----------|---------|----------------------|--------|--------|
-| 4 fáze stepper | Define→Build→Validate→Export | 5 fází: Define,Generate,Validate,Integrate,Operate | Náhlý rozdíl | Stage mapping: generate→build, integrate→export |
-| coverUrl v ProjectCard | Obrázek místo gradientu | Gradient podle hue | Nutno přidat | `background-image` s fallbackem |
-| ChatPanel trvale | V každé fázi | Jen v define fázi | Nutno přemluvit | Umístit do AppLayout |
-| Playtest sandbox | 3D viewport + editor | Neexistuje | Nová funkce | Postupné implementování |
+| Požadavek              | UX Spec                      | Současná architektura                              | Rozpor          | Řešení                                          |
+| ---------------------- | ---------------------------- | -------------------------------------------------- | --------------- | ----------------------------------------------- |
+| 4 fáze stepper         | Define→Build→Validate→Export | 5 fází: Define,Generate,Validate,Integrate,Operate | Náhlý rozdíl    | Stage mapping: generate→build, integrate→export |
+| coverUrl v ProjectCard | Obrázek místo gradientu      | Gradient podle hue                                 | Nutno přidat    | `background-image` s fallbackem                 |
+| ChatPanel trvale       | V každé fázi                 | Jen v define fázi                                  | Nutno přemluvit | Umístit do AppLayout                            |
+| Playtest sandbox       | 3D viewport + editor         | Neexistuje                                         | Nová funkce     | Postupné implementování                         |
 
 ---
 
@@ -132,20 +141,24 @@ async create(input: {
 ## DOPORUČENÉ postupné nasazení
 
 ### Stage 1: Layout změny (BEZ RIZIKA)
+
 - [ ] 60px sidebar v AppLayout
 - [ ] 3-zónový layout v projects.$projectId
 - [ ] coverUrl v ProjectCard
 
 ### Stage 2: Workflow upravy (MALÉ RIZIKO)
+
 - [ ] Stage mapping funkce
 - [ ] 4-krokový stepper
 - [ ] Trvalé ChatPanel umístění
 
 ### Stage 3: Dashboard (ŽÁDNÉ RIZIKO)
+
 - [ ] StudioCapabilities odstranění
 - [ ] Prompt-first formulář
 
 ### Stage 4: Advanced features (VÝRAZNÉ RIZIKO)
+
 - [ ] Quality Scorecard
 - [ ] Playtest sandbox
 
@@ -170,6 +183,7 @@ Frontend je technicky připraven na implementacivizuálních změn. Hlavní výz
 ### Status: BLOCKED na frontend straně
 
 **Důvody**:
+
 1. Neexistuje route soubor
 2. Neexistují potřebné komponenty
 3. Nutná integrace s 3D engine
@@ -180,22 +194,24 @@ Frontend je technicky připraven na implementacivizuálních změn. Hlavní výz
 
 ## FINÁLNÍ VERDIK
 
-| Kritérium | Status | Poznámka |
-|-----------|--------|----------|
-| Layout změny | ✅ PASS | 60px sidebar, 3-zónový layout |
-| Dashboard | ✅ PASS | StudioCapabilities lze snadno odstranit |
-| ProjectCard | ✅ PASS | coverUrl podpora existuje |
-| Workflow stepper | ⚠️ CONDITIONAL | Vyžduje stage mapping |
-| ChatPanel | ⚠️ CONDITIONAL | Potřebuje reposicionování |
-| Quality Scorecard | ❌ NOT READY | Novelá komponenta |
-| Playtest | ❌ NOT READY | Nová funkce |
+| Kritérium         | Status         | Poznámka                                |
+| ----------------- | -------------- | --------------------------------------- |
+| Layout změny      | ✅ PASS        | 60px sidebar, 3-zónový layout           |
+| Dashboard         | ✅ PASS        | StudioCapabilities lze snadno odstranit |
+| ProjectCard       | ✅ PASS        | coverUrl podpora existuje               |
+| Workflow stepper  | ⚠️ CONDITIONAL | Vyžduje stage mapping                   |
+| ChatPanel         | ⚠️ CONDITIONAL | Potřebuje reposicionování               |
+| Quality Scorecard | ❌ NOT READY   | Novelá komponenta                       |
+| Playtest          | ❌ NOT READY   | Nová funkce                             |
 
 **Celkové hodnocení**: **PASS (s doplňujícími úlohami)**
 
 Frontend je připraven na deploy, pokud jsou splněny podmínky:
+
 1. Stage mapping funkce je implementována
 2. Quality Scorecard nebo placeholder je připraven
 
 ---
-*Zařazeno: 2026-12-03*
-*Analyzér: Claude Code*
+
+_Zařazeno: 2026-12-03_
+_Analyzér: Claude Code_

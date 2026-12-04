@@ -8,18 +8,18 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ## Klíčové změny podle požadavků
 
-| Požadavek (ID) | Komponenta | Soubor | Typ změny | API dopad |
-|----------------|------------|--------|-----------|-----------|
-| 1 | Workspace Layout | projects.$projectId.tsx | vizuální | NE |
-| 2 | Left Rail | AppLayout.tsx | vizuální | NE |
-| 3 | Stepper | WorkspaceWorkflowRail.tsx | funkční/vizuální | ČÁSTIČNČ |
-| 4 | AI Co-pilot | ChatPanel.tsx | architektonická | NE |
-| 5 | Quality Scorecard | WorkspaceModuleResult.tsx | vizuální | NE |
-| 6 | Studio Delivery | WorkspaceRepairPanel.tsx | vizuální | NE |
-| 7 | Dashboard | dashboard.tsx | vizuální | NE |
-| 8 | Project Card | ProjectCard.tsx | vizuální | NE |
-| 9 | New Project | projects.new.tsx | vizuální | NE |
-| 10 | Playtest | (nový route) | nový | NE |
+| Požadavek (ID) | Komponenta        | Soubor                    | Typ změny        | API dopad |
+| -------------- | ----------------- | ------------------------- | ---------------- | --------- |
+| 1              | Workspace Layout  | projects.$projectId.tsx   | vizuální         | NE        |
+| 2              | Left Rail         | AppLayout.tsx             | vizuální         | NE        |
+| 3              | Stepper           | WorkspaceWorkflowRail.tsx | funkční/vizuální | ČÁSTIČNČ  |
+| 4              | AI Co-pilot       | ChatPanel.tsx             | architektonická  | NE        |
+| 5              | Quality Scorecard | WorkspaceModuleResult.tsx | vizuální         | NE        |
+| 6              | Studio Delivery   | WorkspaceRepairPanel.tsx  | vizuální         | NE        |
+| 7              | Dashboard         | dashboard.tsx             | vizuální         | NE        |
+| 8              | Project Card      | ProjectCard.tsx           | vizuální         | NE        |
+| 9              | New Project       | projects.new.tsx          | vizuální         | NE        |
+| 10             | Playtest          | (nový route)              | nový             | NE        |
 
 ---
 
@@ -27,10 +27,10 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ### 1. AppLayout.tsx
 
-| Řádek | Současný kód | Navrhovaná změna | Důvod |
-|-------|--------------|------------------|-------|
-| 162 | `w-64` | `w-16` | Zmenšení sidebaru na 60px |
-| 173 | `w-64` | `w-16` | Mobilní sidebar synchronizace |
+| Řádek | Současný kód | Navrhovaná změna | Důvod                         |
+| ----- | ------------ | ---------------- | ----------------------------- |
+| 162   | `w-64`       | `w-16`           | Zmenšení sidebaru na 60px     |
+| 173   | `w-64`       | `w-16`           | Mobilní sidebar synchronizace |
 
 **Závislosti**: Žádné  
 **Alternativní řešení**: Použít Tailwind `sidebar` komponentu z `ui/sidebar.tsx`
@@ -39,12 +39,13 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ### 2. WorkspaceWorkflowRail.tsx
 
-| Řádek | Současný kód | Navrhovaná změna | Důvod |
-|-------|--------------|------------------|-------|
-| 7-13 | 5 stage definic | 4 stage definice | Redukce na Define, Build, Validate, Export |
-| 25-56 | STAGES pole | Přejmenování + ikony | Stage renaming podle dizajnu |
+| Řádek | Současný kód    | Navrhovaná změna     | Důvod                                      |
+| ----- | --------------- | -------------------- | ------------------------------------------ |
+| 7-13  | 5 stage definic | 4 stage definice     | Redukce na Define, Build, Validate, Export |
+| 25-56 | STAGES pole     | Přejmenování + ikony | Stage renaming podle dizajnu               |
 
 **Nové stage mapování**:
+
 ```typescript
 // Původní
 { id: "define", label: "Define", icon: Blocks }
@@ -61,12 +62,13 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 ```
 
 **Backend stage mapping**:
-| UI Stage | Backend Stage | Poznámka |
-|----------|---------------|----------|
-| define | define | Stejné |
-| build | generate | Přejmenuje se |
-| validate | validate | Stejné |
-| export | integrate | Přejmenuje se, ale integrovaé funkce zůstávají |
+
+| UI Stage | Backend Stage | Poznámka                                       |
+| -------- | ------------- | ---------------------------------------------- |
+| define   | define        | Stejné                                         |
+| build    | generate      | Přejmenuje se                                  |
+| validate | validate      | Stejné                                         |
+| export   | integrate     | Přejmenuje se, ale integrovaé funkce zůstávají |
 
 **Závislosti**: `projects.$projectId.tsx` s stage logikou  
 **Alternativní řešení**: Stage mapping funkce pro kompatibilitu
@@ -75,12 +77,13 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ### 3. projects.$projectId.tsx
 
-| Část | Současný kód | Navrhovaná změna | Důvod |
-|------|--------------|------------------|-------|
-| Layout | 2 sloupce | 3 sloupce | 3-zónové IDE |
-| Stage kontrola | 5 stage | 4 stage | Sleduje stage změny |
+| Část           | Současný kód | Navrhovaná změna | Důvod               |
+| -------------- | ------------ | ---------------- | ------------------- |
+| Layout         | 2 sloupce    | 3 sloupce        | 3-zónové IDE        |
+| Stage kontrola | 5 stage      | 4 stage          | Sleduje stage změny |
 
 **Klíčové rozložení**:
+
 ```tsx
 // PŮVODNÍ
 <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
@@ -96,9 +99,9 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ### 4. ChatPanel.tsx
 
-| Část | Současný kód | Navrhovaná změna | Důvod |
-|------|--------------|------------------|-------|
-| Umístění | V define stage | Trvale vpravo | AI co-pilot v každé fázi |
+| Část     | Současný kód   | Navrhovaná změna | Důvod                    |
+| -------- | -------------- | ---------------- | ------------------------ |
+| Umístění | V define stage | Trvale vpravo    | AI co-pilot v každé fázi |
 
 **Implementační tip**: ChatPanel může být přemístěn z WorkspaceStageCanvas do layoutu jako trvale viditelný pravý panel.
 
@@ -106,16 +109,17 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ### 5. ProjectCard.tsx
 
-| Řádek | Současný kód | Navrhovaná změna | Důvod |
-|-------|--------------|------------------|-------|
-| 34-44 | gradient bg | image bg | Zobrazení coverUrl |
+| Řádek | Současný kód | Navrhovaná změna | Důvod              |
+| ----- | ------------ | ---------------- | ------------------ |
+| 34-44 | gradient bg  | image bg         | Zobrazení coverUrl |
 
 **Nový kód**:
+
 ```tsx
 <div
   className="relative h-32 w-full bg-cover bg-center"
   style={{
-    backgroundImage: project.coverUrl 
+    backgroundImage: project.coverUrl
       ? `url(${project.coverUrl})`
       : `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
   }}
@@ -128,34 +132,40 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 
 ### 6. dashboard.tsx
 
-| Řádek | Současný kód | Navrhovaná změna | Důvod |
-|-------|--------------|------------------|-------|
-| 15 | import StudioCapabilities | Odstranění | Odstranění marketingové sekce |
-| 136-143 | <StudioCapabilities /> | Nahrazení QuickStart | Dashboard redesign |
+| Řádek   | Současný kód              | Navrhovaná změna     | Důvod                         |
+| ------- | ------------------------- | -------------------- | ----------------------------- |
+| 15      | import StudioCapabilities | Odstranění           | Odstranění marketingové sekce |
+| 136-143 | <StudioCapabilities />    | Nahrazení QuickStart | Dashboard redesign            |
 
 **Nová struktura**:
+
 ```tsx
-{/* Quick Start / Hero section */}
+{
+  /* Quick Start / Hero section */
+}
 <div className="mt-8">
   <QuickStartBox />
-</div>
+</div>;
 
-{/* Stat cards */}
+{
+  /* Stat cards */
+}
 <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
   {/* ... stat cards ... */}
-</div>
+</div>;
 ```
 
 ---
 
 ### 7. projects.new.tsx
 
-| Část | Současný kód | Navrhovaná změna | Důvod |
-|------|--------------|------------------|-------|
-| Layout | 3 sloupce | 2 sloupce (form + sidebar) | Prompt-first UI |
-| Genre výběr | Select dropdown | Pill group | Žánrové pilliky |
+| Část        | Současný kód    | Navrhovaná změna           | Důvod           |
+| ----------- | --------------- | -------------------------- | --------------- |
+| Layout      | 3 sloupce       | 2 sloupce (form + sidebar) | Prompt-first UI |
+| Genre výběr | Select dropdown | Pill group                 | Žánrové pilliky |
 
 **Nový genre výběr**:
+
 ```tsx
 <div className="space-y-2">
   <Label>Genre</Label>
@@ -164,8 +174,8 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
       <button
         key={g}
         className={`px-3 py-1 rounded-full text-sm ${
-          genre === g 
-            ? "bg-primary/10 text-primary" 
+          genre === g
+            ? "bg-primary/10 text-primary"
             : "bg-accent text-muted-foreground hover:bg-accent/80"
         }`}
         onClick={() => setGenre(g as GameGenre)}
@@ -182,6 +192,7 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 ### 8. WorkspaceModuleResult.tsx → QualityScorecard.tsx (NOVÉ)
 
 **Původní struktura**:
+
 ```tsx
 <div className="space-y-3">
   <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -192,6 +203,7 @@ Tento dokument mapuje konkrétní komponenty, které potřebují údržbu, a jej
 ```
 
 **Nová struktura (QualityScorecard)**:
+
 ```tsx
 interface QualityScorecardProps {
   quality?: {
@@ -204,11 +216,7 @@ interface QualityScorecardProps {
 export function QualityScorecard({ quality }: QualityScorecardProps) {
   return (
     <div className="space-y-4">
-      <ScoreCard 
-        title="Quality Score" 
-        value={quality?.score ?? 0} 
-        max={100}
-      />
+      <ScoreCard title="Quality Score" value={quality?.score ?? 0} max={100} />
       <div className="grid gap-4 sm:grid-cols-2">
         <EconomicHealthCard />
         <SecurityStatusCard />
@@ -222,9 +230,9 @@ export function QualityScorecard({ quality }: QualityScorecardProps) {
 
 ### 9. WorkspaceStageCanvas.tsx
 
-| Fáze | Současný obsah | Navrhovaná změna |
-|------|----------------|------------------|
-| validate | WorkspaceModuleResult | QualityScorecard |
+| Fáze      | Současný obsah               | Navrhovaná změna                    |
+| --------- | ---------------------------- | ----------------------------------- |
+| validate  | WorkspaceModuleResult        | QualityScorecard                    |
 | integrate | JSON manifest + Studio panel | Sjednocený checklist + Studio panel |
 
 ---
@@ -232,6 +240,7 @@ export function QualityScorecard({ quality }: QualityScorecardProps) {
 ### 10. Playtest Route (NOVÉ SOUBORY)
 
 **Nové soubory**:
+
 1. `src/routes/projects.$projectId.playtest.tsx` - Route definice
 2. `src/components/playtest/PlaytestViewport.tsx` - 3D viewport
 3. `src/components/playtest/LuauEditor.tsx` - Code editor
@@ -239,10 +248,11 @@ export function QualityScorecard({ quality }: QualityScorecardProps) {
 5. `src/components/playtest/OutputConsole.tsx` - Konzola
 
 **API endpointy**:
+
 ```typescript
 // backendApi.ts (už existuje)
-workspace.playtest(project)
-workspace.ai.playtest(project) // pokud existuje
+workspace.playtest(project);
+workspace.ai.playtest(project); // pokud existuje
 ```
 
 ---
@@ -273,17 +283,17 @@ graph TD
 
 ## Stav buferování změn
 
-| Komponenta | Stav | Poznámka |
-|------------|------|----------|
-| AppLayout.tsx | ✅ Připraveno | 60px sidebar |
-| WorkspaceWorkflowRail.tsx | ⏳ v plánování | Stage renaming |
-| projects.$projectId.tsx | ⏳ v plánování | 3-sloupcový layout |
-| ChatPanel.tsx | ⏳ v plánování | Trvalé umístění |
-| ProjectCard.tsx | ✅ Připraveno | coverUrl podpora |
-| dashboard.tsx | ✅ Připraveno | StudioCapabilities odstranění |
-| projects.new.tsx | ⏳ v plánování | Prompt-first redesign |
-| QualityScorecard.tsx | ❌ Neexistuje | Nutné vytvořit |
-| playtest.tsx | ❌ Neexistuje | Nový route |
+| Komponenta                | Stav           | Poznámka                      |
+| ------------------------- | -------------- | ----------------------------- |
+| AppLayout.tsx             | ✅ Připraveno  | 60px sidebar                  |
+| WorkspaceWorkflowRail.tsx | ⏳ v plánování | Stage renaming                |
+| projects.$projectId.tsx   | ⏳ v plánování | 3-sloupcový layout            |
+| ChatPanel.tsx             | ⏳ v plánování | Trvalé umístění               |
+| ProjectCard.tsx           | ✅ Připraveno  | coverUrl podpora              |
+| dashboard.tsx             | ✅ Připraveno  | StudioCapabilities odstranění |
+| projects.new.tsx          | ⏳ v plánování | Prompt-first redesign         |
+| QualityScorecard.tsx      | ❌ Neexistuje  | Nutné vytvořit                |
+| playtest.tsx              | ❌ Neexistuje  | Nový route                    |
 
 ---
 
@@ -295,4 +305,5 @@ graph TD
 4. ** Nakonec** - Playtest sandbox (nová funkce)
 
 ---
-*Poslední aktualizace: 2026-12-03*
+
+_Poslední aktualizace: 2026-12-03_

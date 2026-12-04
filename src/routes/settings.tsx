@@ -244,7 +244,8 @@ function SettingsPage() {
               <div>
                 <h3 className="font-semibold">Team collaboration</h3>
                 <p className="text-sm text-muted-foreground">
-                  Invite teammates, manage roles and share projects (Studio plan).
+                  Invite teammates, manage roles and share projects (Studio
+                  plan).
                 </p>
               </div>
             </div>

@@ -7,6 +7,7 @@ import {
   Activity,
   PlusCircle,
   Sparkles,
+  User,
   type LucideIcon,
 } from "lucide-react";
 import { Textarea } from "@/components/ui/textarea";
@@ -21,6 +22,7 @@ import { formatRelativeTime } from "@/utils/format";
 import { toast } from "sonner";
 import { cn } from "@/lib/utils";
 import { backendApi } from "@/services/backendApi";
+import type { TeamActivityItem, TeamRole } from "@/types";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Roblox AI Studio" }] }),
@@ -48,10 +50,61 @@ function StatItem({
   );
 }
 
+const ROLE_LABELS: Record<TeamRole, string> = {
+  owner: "Owner",
+  admin: "Admin",
+  member: "Member",
+  viewer: "Viewer",
+};
+
+function TeamActivityCard({
+  teamActivity,
+}: {
+  teamActivity: TeamActivityItem[];
+}) {
+  if (teamActivity.length === 0) return null;
+
+  return (
+    <Card className="border-border/60 bg-card/50 p-4">
+      <h3 className="mb-3 flex items-center gap-2 font-display text-sm font-semibold">
+        <User className="h-4 w-4 text-primary" />
+        Týmová činnost
+      </h3>
+      <ol className="relative space-y-4 border-l border-border/60 pl-3">
+        {teamActivity.map((a) => (
+          <li key={a.id} className="relative">
+            <span
+              aria-hidden
+              className="absolute -left-[25px] top-1 h-2 w-2 rounded-full bg-primary ring-4 ring-card"
+            />
+            <p className="text-sm font-medium">
+              {a.action === "joined" && `${a.userName} připojil(a) k týmu`}
+              {a.action === "left" && `${a.userName} opustil tým`}
+              {a.action === "role_changed" &&
+                `${a.userName} změnil rohu na ${a.role ? ROLE_LABELS[a.role] : "neznámé"}`}
+              {a.action === "invited" &&
+                `${a.userName} zval(a) pozváním pro ${a.userEmail || "neznámý uživatel"}`}
+              {a.action === "member_removed" &&
+                `${a.userName} byl(a) odstraněn z týmu`}
+            </p>
+            <p className="truncate text-xs text-muted-foreground">
+              {a.teamName}
+            </p>
+            <p className="mt-0.5 text-xs text-muted-foreground/70">
+              {formatRelativeTime(a.timestamp)}
+            </p>
+          </li>
+        ))}
+      </ol>
+    </Card>
+  );
+}
+
 function DashboardPage() {
   const { projects, duplicateProject, deleteProject } = useProjects();
   const { user } = useAuth();
   const [agentCount, setAgentCount] = useState<number | null>(null);
+  const [teamActivity, setTeamActivity] = useState<TeamActivityItem[]>([]);
   const [prompt, setPrompt] = useState("");
   const [genre, setGenre] = useState<GenrePreset>("Simulator");
   const navigate = useNavigate();
@@ -73,6 +126,20 @@ function DashboardPage() {
         toast.error("[dashboard] Nelze načíst seznam agentů");
       });
   }, []);
+
+  useEffect(() => {
+    if (!user?.teamId) {
+      setTeamActivity([]);
+      return;
+    }
+    backendApi.team
+      .activity(user.teamId)
+      .then((data) => setTeamActivity(data))
+      .catch((error) => {
+        console.warn("[dashboard] team activity load failed", error);
+        setTeamActivity([]);
+      });
+  }, [user?.teamId]);
 
   const generating = projects.filter((p) => p.status === "generating").length;
   const exported = projects.filter((p) => p.status === "exported").length;
@@ -125,10 +192,10 @@ function DashboardPage() {
         <StatItem icon={Bot} label="Generating" value={String(generating)} />
         <StatItem icon={Rocket} label="Exported" value={String(exported)} />
         <StatItem
-            icon={Activity}
-            label="Agents"
-            value={agentCount === null ? "—" : String(agentCount)}
-          />
+          icon={Activity}
+          label="Agents"
+          value={agentCount === null ? "—" : String(agentCount)}
+        />
       </Card>
 
       {/* Quick Start prompt box */}
@@ -228,37 +295,41 @@ function DashboardPage() {
           <h2 className="mb-4 font-display text-lg font-semibold">
             Recent activity
           </h2>
-          <Card className="border-border/60 bg-card/50 p-4">
-            <ol className="relative space-y-5 border-l border-border/60 pl-5">
-              {activity.map((a) => (
-                <li key={a.id} className="relative">
-                  <span
-                    aria-hidden
-                    className={cn(
-                      "absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-card",
-                      a.status === "generating"
-                        ? "animate-pulse bg-primary"
-                        : a.status === "exported" || a.status === "ready"
-                          ? "bg-success"
-                          : "bg-muted-foreground/50",
-                    )}
-                  />
-                  <p className="text-sm font-medium">{a.title}</p>
-                  <p className="truncate text-xs text-muted-foreground">
-                    {a.description}
-                  </p>
-                  <p className="mt-0.5 text-xs text-muted-foreground/70">
-                    {formatRelativeTime(a.timestamp)}
-                  </p>
-                </li>
-              ))}
-              {activity.length === 0 && (
-                <li className="-ml-5 p-2 text-center text-sm text-muted-foreground">
-                  Project activity will appear after your first change.
-                </li>
-              )}
-            </ol>
-          </Card>
+          {user?.teamId ? (
+            <TeamActivityCard teamActivity={teamActivity} />
+          ) : (
+            <Card className="border-border/60 bg-card/50 p-4">
+              <ol className="relative space-y-5 border-l border-border/60 pl-5">
+                {activity.map((a) => (
+                  <li key={a.id} className="relative">
+                    <span
+                      aria-hidden
+                      className={cn(
+                        "absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full ring-4 ring-card",
+                        a.status === "generating"
+                          ? "animate-pulse bg-primary"
+                          : a.status === "exported" || a.status === "ready"
+                            ? "bg-success"
+                            : "bg-muted-foreground/50",
+                      )}
+                    />
+                    <p className="text-sm font-medium">{a.title}</p>
+                    <p className="truncate text-xs text-muted-foreground">
+                      {a.description}
+                    </p>
+                    <p className="mt-0.5 text-xs text-muted-foreground/70">
+                      {formatRelativeTime(a.timestamp)}
+                    </p>
+                  </li>
+                ))}
+                {activity.length === 0 && (
+                  <li className="-ml-5 p-2 text-center text-sm text-muted-foreground">
+                    Project activity will appear after your first change.
+                  </li>
+                )}
+              </ol>
+            </Card>
+          )}
         </div>
       </div>
     </AppLayout>

@@ -12,7 +12,10 @@ import {
 
 export type ChatProposal = ChatProposalType;
 
-function labelForField(section: ChatProposal["section"], field: string): string {
+function labelForField(
+  section: ChatProposal["section"],
+  field: string,
+): string {
   const labels: Record<string, string> =
     section === "gameConcept"
       ? {
@@ -51,12 +54,9 @@ export function useCoPilotProposals(
   const [pending, setPending] = useState<ChatProposal[]>([]);
   const [busy, setBusy] = useState(false);
 
-  const suggestFromText = useCallback(
-    (text: string) => {
-      setPending(parseCoPilotProposalsCore(text));
-    },
-    [],
-  );
+  const suggestFromText = useCallback((text: string) => {
+    setPending(parseCoPilotProposalsCore(text));
+  }, []);
 
   const dismiss = useCallback((id: string) => {
     setPending((current) => current.filter((proposal) => proposal.id !== id));

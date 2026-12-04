@@ -10,7 +10,10 @@ export function AgentCard({ agent }: { agent: Agent & { errors?: string[] } }) {
   // Use robust role-based icon mapping with fallback to Bot
   // First normalize the role, then get the icon
   const normalizedRole = normalizeRole(agent.role);
-  const Icon = getAgentRoleIcon(normalizedRole) ?? AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] ?? Bot;
+  const Icon =
+    getAgentRoleIcon(normalizedRole) ??
+    AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] ??
+    Bot;
   const hasProgress = typeof agent.progress === "number";
 
   return (

@@ -12,7 +12,7 @@ Přesná specifikace požadovaných vizuálních změn pro Frontend Engineer:
 
 3. **Projects & New Project (`/projects`, `/projects/new`):**
    - V `ProjectCard.tsx` vykreslovat skutečný `coverUrl` namísto statického gradientu.
-   - V `projects.new.tsx` implementovat prompt-first UI s žánrovými pilulkami (*Simulator, Tycoon, Obby, RPG*).
+   - V `projects.new.tsx` implementovat prompt-first UI s žánrovými pilulkami (_Simulator, Tycoon, Obby, RPG_).
 
 4. **Validate & Export (`/projects/:projectId?stage=validate`):**
    - Nahradit surové JSON dumpy (`WorkspaceModuleResult.tsx`) přehledným `Quality Scorecard` (skóre, ekonomika, bezpečnost).

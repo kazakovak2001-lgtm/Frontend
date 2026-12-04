@@ -11,8 +11,9 @@
 ## Fáze 1: Global Layout & Navigace (6 úloh)
 
 ### Úloha 1.1: Zmenšení levého menu na 60px rail
+
 - **Soubor**: `src/layouts/AppLayout.tsx`
-- **Změna**: 
+- **Změna**:
   - řádek 162: `w-64` → `w-16` pro desktop (`lg:block`)
   - řádek 173: `w-64` → `w-16` pro mobilní sidebar
 - **Závislosti**: Žádné
@@ -21,6 +22,7 @@
 - **Ověření**: Ruční kontrolou v prohlížeči
 
 ### Úloha 1.2: Sjednocení horní lišty a notifikací
+
 - **Soubor**: `src/layouts/AppLayout.tsx`
 - **Změna**: Kontrola konzistence notifikací a vyhledávání
 - **Závislosti**: Úloha 1.1
@@ -33,6 +35,7 @@
 ## Fáze 2: Dashboard Redesign (2 úlohy)
 
 ### Úloha 2.1: Odstranění StudioCapabilities
+
 - **Soubor**: `src/routes/dashboard.tsx`
 - **Změna**: Odstranění importu a použití `<StudioCapabilities />` (řádky 15, 136-143)
 - **Závislosti**: Žádné
@@ -41,6 +44,7 @@
 - **Ověření**: Kontrola dashboardu po odstranění
 
 ### Úloha 2.2: Přidání Quick Start prompt boxu
+
 - **Soubor**: `src/routes/dashboard.tsx`
 - **Změna**: Přidání nové komponenty QuickStartBox pod headerom nebo nahrazení StudioCapabilities
 - **Závislosti**: Úloha 2.1
@@ -53,6 +57,7 @@
 ## Fáze 3: Projects & New Project (3 úlohy)
 
 ### Úloha 3.1: Vykreslování coverUrl v ProjectCard
+
 - **Soubor**: `src/components/projects/ProjectCard.tsx`
 - **Změna**:
   - řádek 34-44: Nahradit `linear-gradient` za `background-image: url(${project.coverUrl})`
@@ -63,6 +68,7 @@
 - **Ověření**: Kontrola galerie projektů s různými coverUrl hodnotami
 
 ### Úloha 3.2: Prompt-first formulář s žánrovými pilliky
+
 - **Soubor**: `src/routes/projects.new.tsx`
 - **Změna**:
   - Přeházení layoutu na vertikální s částí ze strany
@@ -73,6 +79,7 @@
 - **Ověření**: Kontrola formuláře a výběru žánru
 
 ### Úloha 3.3: Aktualizace genre constantů
+
 - **Soubor**: `src/constants/index.ts`
 - **Změna**: Ověření že GENRES obsahuje všechny potřebné žánry
 - **Závislosti**: Úloha 3.2
@@ -85,8 +92,9 @@
 ## Fáze 4: Workspace Layout Redesign (8 úloh)
 
 ### Úloha 4.1: Změna na 3-zónové rozložení
+
 - **Soubor**: `src/routes/projects.$projectId.tsx`
-- **Změna**: 
+- **Změna**:
   - řádek 478: `xl:grid-cols-[minmax(0,1fr)_300px]` → nové rozložení 3 sloupců
 - **Závislosti**: Úloha 4.2, 4.3
 - **Rizika**: Breaking point na menších obrazovkách
@@ -94,6 +102,7 @@
 - **Ověření**: Responsivní testování
 
 ### Úloha 4.2: Úprava levého railu na 60px
+
 - **Soubor**: `src/routes/projects.$projectId.tsx` (nebo samostatný komponent)
 - **Změna**: Zmenšení/workflow rail komponenty
 - **Závislosti**: Úloha 4.1
@@ -102,6 +111,7 @@
 - **Ověření**: Kontrola velikosti v prohlížeči
 
 ### Úloha 4.3: 4-krokový stepper (Define, Build, Validate, Export)
+
 - **Soubor**: `src/components/workspace/WorkspaceWorkflowRail.tsx`
 - **Změna**:
   - Úprava `STAGES` pole ze 5 na 4 položky
@@ -113,6 +123,7 @@
 - **Ověření**: Kontrola textu a ikон
 
 ### Úloha 4.4: Trvale připnutý AI Co-pilot vpravo
+
 - **Soubor**: `src/routes/projects.$projectId.tsx`, `src/components/workspace/WorkspaceStageCanvas.tsx`
 - **Změna**: ChatPanel má být všdy viditelný na pravé straně
 - **Závislosti**: Nové 3-zónové rozložení
@@ -121,6 +132,7 @@
 - **Ověření**: Kontrola všech stage fázích
 
 ### Úloha 4.5: Quality Scorecard komponenta
+
 - **Soubor**: NOVÝ soubor `src/components/workspace/QualityScorecard.tsx`
 - **Změna**: Vytvoření nové komponenty pro zobrazení quality skóre, ekonomiky, bezpečnosti
 - **Závislosti**: Úloha 4.6
@@ -129,6 +141,7 @@
 - **Ověření**: Kontrola UI s mock daty
 
 ### Úloha 4.6: Nahrazení JSON dumpů za Scorecard
+
 - **Soubor**: `src/components/workspace/WorkspaceStageCanvas.tsx` (validate stage)
 - **Změna**: Nahrazení `WorkspaceModuleResult` za `QualityScorecard` ve validate fázi
 - **Závislosti**: Úloha 4.5
@@ -137,6 +150,7 @@
 - **Ověření**: Kontrola validate stage
 
 ### Úloha 4.7: Sjednocená Roblox Studio Delivery checklistu
+
 - **Soubor**: `src/components/workspace/WorkspaceStageCanvas.tsx` (integrate stage)
 - **Změna**: Consolidace studio bridge informací a repair panelu
 - **Závislosti**: Úloha 4.1
@@ -149,6 +163,7 @@
 ## Fáze 5: Playtest Sandbox (nový route) (3 úlohy)
 
 ### Úloha 5.1: Vytvoření nového route souboru
+
 - **Soubor**: NOVÝ soubor `src/routes/projects.$projectId.playtest.tsx`
 - **Změna**: Vytvoření route `/projects/:projectId/playtest`
 - **Závislosti**: backendApi.ai.playtest endpoint
@@ -157,6 +172,7 @@
 - **Ověření**: Načtení stránky v prohlížeči
 
 ### Úloha 5.2: Implementace 3D Playtest Viewport
+
 - **Soubor**: `src/routes/projects.$projectId.playtest.tsx` (nový komponentní podmnožin)
 - **Změna**: Vytvoření komponenty pro zobrazení 3D obsahu
 - **Závislosti**: Web-based 3D knihovna (např. Three.js)
@@ -165,6 +181,7 @@
 - **Ověření**: Kontrola načtení 3D scény
 
 ### Úloha 5.3: Luau editor s Hot-Reload
+
 - **Soubor**: `src/routes/projects.$projectId.playtest.tsx` (nový komponentní podmnožin)
 - **Změna**: Editor pro Luau skripty
 - **Závislosti**: Monaco editor nebo podobná knihovna
@@ -176,12 +193,12 @@
 
 ## Náhradní rizika a řešení
 
-| Riziko | Pravděpodobnost | Náhladné řešení |
-|--------|-----------------|-----------------|
-| Stage nárazy s backendem | Střední | Použít stage mapping funkci |
-| Responsivní layout break | Vysoká | Testovat na mobile tabletech |
-| Chybějící coverUrl | Vysoká | Implementovat fallback gradient |
-| Velikost bundle | Střední | Code splitting pro Playtest |
+| Riziko                   | Pravděpodobnost | Náhladné řešení                 |
+| ------------------------ | --------------- | ------------------------------- |
+| Stage nárazy s backendem | Střední         | Použít stage mapping funkci     |
+| Responsivní layout break | Vysoká          | Testovat na mobile tabletech    |
+| Chybějící coverUrl       | Vysoká          | Implementovat fallback gradient |
+| Velikost bundle          | Střední         | Code splitting pro Playtest     |
 
 ---
 
@@ -211,5 +228,6 @@
 - [ ] Kód splňuje ESLint/TS lintovací pravidla
 
 ---
-*Zařazeno: 2026-12-03*
-*Plánování: Frontend Engineer*
+
+_Zařazeno: 2026-12-03_
+_Plánování: Frontend Engineer_

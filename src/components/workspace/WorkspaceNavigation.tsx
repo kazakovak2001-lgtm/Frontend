@@ -1,4 +1,10 @@
-import { Blocks, Activity, FileCheck2, Download, Settings2 } from "lucide-react";
+import {
+  Blocks,
+  Activity,
+  FileCheck2,
+  Download,
+  Settings2,
+} from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { WorkspaceStage } from "./WorkspaceWorkflowRail";
 
@@ -9,11 +15,36 @@ interface WorkspaceNavigationProps {
 }
 
 const STAGES = [
-  { id: "define" as const, label: "Define", icon: Blocks, description: "Brief, blueprint and AI conversation" },
-  { id: "build" as const, label: "Build", icon: Activity, description: "Execution, agents and live progress" },
-  { id: "validate" as const, label: "Validate", icon: FileCheck2, description: "Simulation, economy and quality tools" },
-  { id: "export" as const, label: "Export", icon: Download, description: "Manifest, package and Roblox Studio" },
-  { id: "operate" as const, label: "Operate", icon: Settings2, description: "History, diagnostics and settings" },
+  {
+    id: "define" as const,
+    label: "Define",
+    icon: Blocks,
+    description: "Brief, blueprint and AI conversation",
+  },
+  {
+    id: "build" as const,
+    label: "Build",
+    icon: Activity,
+    description: "Execution, agents and live progress",
+  },
+  {
+    id: "validate" as const,
+    label: "Validate",
+    icon: FileCheck2,
+    description: "Simulation, economy and quality tools",
+  },
+  {
+    id: "export" as const,
+    label: "Export",
+    icon: Download,
+    description: "Manifest, package and Roblox Studio",
+  },
+  {
+    id: "operate" as const,
+    label: "Operate",
+    icon: Settings2,
+    description: "History, diagnostics and settings",
+  },
 ] as const;
 
 export function WorkspaceNavigation({
@@ -25,8 +56,13 @@ export function WorkspaceNavigation({
     <nav className="flex h-full flex-col" aria-label="Workspace navigation">
       {/* Logo + Project */}
       <div className="border-b border-border/60 p-3">
-        <h2 className="text-xs font-semibold text-foreground" title={projectName}>
-          {projectName.length > 10 ? `${projectName.slice(0, 10)}…` : projectName}
+        <h2
+          className="text-xs font-semibold text-foreground"
+          title={projectName}
+        >
+          {projectName.length > 10
+            ? `${projectName.slice(0, 10)}…`
+            : projectName}
         </h2>
       </div>
 

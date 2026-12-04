@@ -72,30 +72,73 @@ export function parseCoPilotProposals(text: string): ChatProposal[] {
     pattern: RegExp;
   }> = [
     { key: "vision", section: "gameConcept", pattern: /^vision\s*:/i },
-    { key: "gameplayLoop", section: "gameConcept", pattern: /^gameplay loop\s*:/i },
-    { key: "playerExperience", section: "gameConcept", pattern: /^player experience\s*:/i },
-    { key: "worldTheme", section: "mapEnvironment", pattern: /^world theme\s*:/i },
-    { key: "environmentType", section: "mapEnvironment", pattern: /^environment type\s*:/i },
-    { key: "mapStructure", section: "mapEnvironment", pattern: /^map structure\s*:/i },
-    { key: "atmosphere", section: "mapEnvironment", pattern: /^atmosphere\s*:/i },
+    {
+      key: "gameplayLoop",
+      section: "gameConcept",
+      pattern: /^gameplay loop\s*:/i,
+    },
+    {
+      key: "playerExperience",
+      section: "gameConcept",
+      pattern: /^player experience\s*:/i,
+    },
+    {
+      key: "worldTheme",
+      section: "mapEnvironment",
+      pattern: /^world theme\s*:/i,
+    },
+    {
+      key: "environmentType",
+      section: "mapEnvironment",
+      pattern: /^environment type\s*:/i,
+    },
+    {
+      key: "mapStructure",
+      section: "mapEnvironment",
+      pattern: /^map structure\s*:/i,
+    },
+    {
+      key: "atmosphere",
+      section: "mapEnvironment",
+      pattern: /^atmosphere\s*:/i,
+    },
   ];
   const listHints: Array<{
     key: string;
     section: "gameConcept" | "mapEnvironment";
     pattern: RegExp;
   }> = [
-    { key: "coreMechanics", section: "gameConcept", pattern: /^core mechanics\s*:/i },
-    { key: "designConstraints", section: "gameConcept", pattern: /^design constraints\s*:/i },
-    { key: "mainLocations", section: "mapEnvironment", pattern: /^main locations\s*:/i },
-    { key: "constraints", section: "mapEnvironment", pattern: /^constraints\s*:/i },
+    {
+      key: "coreMechanics",
+      section: "gameConcept",
+      pattern: /^core mechanics\s*:/i,
+    },
+    {
+      key: "designConstraints",
+      section: "gameConcept",
+      pattern: /^design constraints\s*:/i,
+    },
+    {
+      key: "mainLocations",
+      section: "mapEnvironment",
+      pattern: /^main locations\s*:/i,
+    },
+    {
+      key: "constraints",
+      section: "mapEnvironment",
+      pattern: /^constraints\s*:/i,
+    },
   ];
   const allHints = [...textHints, ...listHints];
 
   const lines = trimmed.split(/\r?\n/);
   const proposals: ChatProposal[] = [];
-  let current:
-    | { section: "gameConcept" | "mapEnvironment"; key: string; list: boolean; value: string[] }
-    | null = null;
+  let current: {
+    section: "gameConcept" | "mapEnvironment";
+    key: string;
+    list: boolean;
+    value: string[];
+  } | null = null;
 
   const flush = () => {
     if (!current) return;
@@ -135,7 +178,12 @@ export function parseCoPilotProposals(text: string): ChatProposal[] {
     if (hint) {
       flush();
       const isList = listHints.some((entry) => entry.key === hint.key);
-      current = { section: hint.section, key: hint.key, list: isList, value: [line.replace(hint.pattern, "")] };
+      current = {
+        section: hint.section,
+        key: hint.key,
+        list: isList,
+        value: [line.replace(hint.pattern, "")],
+      };
       continue;
     }
     if (current) {
@@ -203,9 +251,12 @@ export function buildProposalPatch(
     if (proposal.value === "") {
       delete section[proposal.field as keyof GameConceptConfig];
     } else if (Array.isArray(proposal.value)) {
-      section[proposal.field as "coreMechanics" | "designConstraints"] = proposal.value;
+      section[proposal.field as "coreMechanics" | "designConstraints"] =
+        proposal.value;
     } else {
-      section[proposal.field as "vision" | "gameplayLoop" | "playerExperience"] = proposal.value;
+      section[
+        proposal.field as "vision" | "gameplayLoop" | "playerExperience"
+      ] = proposal.value;
     }
     return { gameConcept: section };
   }
@@ -216,7 +267,10 @@ export function buildProposalPatch(
   } else if (Array.isArray(proposal.value)) {
     section[proposal.field as "mainLocations" | "constraints"] = proposal.value;
   } else {
-    section[proposal.field as "worldTheme" | "environmentType" | "mapStructure" | "atmosphere"] = proposal.value;
+    section[
+      proposal.field as
+        "worldTheme" | "environmentType" | "mapStructure" | "atmosphere"
+    ] = proposal.value;
   }
   return { mapEnvironment: section };
 }

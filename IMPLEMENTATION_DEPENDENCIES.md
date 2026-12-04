@@ -102,14 +102,17 @@ PLAYTEST (Fáže 5 - NOVÉ)
 ### Kritická komponenta: WorkspaceWorkflowRail.tsx
 
 **Přímé závislosti**:
+
 - `src/components/ui/button.tsx` - Button komponenta
 - `src/components/ui/badge.tsx` - Stage status badge
 - `src/lib/utils.ts` - cn() funkce pro třídy
 
 **Vnitřní závislosti**:
+
 - `workspaceLogic.ts` - STAGES konstanta, WorkspaceStage typ
 
 **Vliv na jiné komponenty**:
+
 - `projects.$projectId.tsx` - stageStatuses mapování
 - `WorkspaceStageCanvas.tsx` - aktivní stage
 
@@ -118,15 +121,18 @@ PLAYTEST (Fáže 5 - NOVÉ)
 ### Kritická komponenta: AppLayout.tsx
 
 **Přímé závislosti**:
+
 - Všechny UI komponenty z `src/components/ui/*`
 - `Logo.tsx`, `StatusBadge.tsx`, `EmptyState.tsx`
 - `useAuth.ts` hook
 - `useProjects.ts` hook
 
 **Vnitřní závislosti**:
+
 - Žádné (je kořenová komponenta)
 
 **Vliv na ostatní**:
+
 - Všechny stránky používající AppLayout
 
 ---
@@ -134,6 +140,7 @@ PLAYTEST (Fáže 5 - NOVÉ)
 ## Typové závislosti
 
 ### Project typ
+
 **Soubor**: `src/types/index.ts`
 
 ```typescript
@@ -151,11 +158,12 @@ export interface Project {
   createdAt: string;
   updatedAt: string;
   thumbnailHue: number;
-  coverUrl?: string;  // ARTIFACT 8 vyžaduje
+  coverUrl?: string; // ARTIFACT 8 vyžaduje
 }
 ```
 
 **Komponenty používající Project**:
+
 - ProjectCard.tsx
 - ChatPanel.tsx
 - WorkspaceModules.tsx (všechny backend volání)
@@ -166,33 +174,36 @@ export interface Project {
 
 ## API endpointy a jejich spotřeba
 
-| Endpoint | Použití | Komponenta | Caching? |
-|----------|---------|------------|----------|
-| `/projects` | Seznam projektů | ProjectsContext | Yes (TanStack Query) |
-| `/projects/:id` | Detail projektu | ProjectCard, Workspace | Yes |
-| `/projects/export` | Manifest | WorkspaceStageCanvas | Volitelně |
-| `/studio/sync/project` | Snapshot | Playtest (nové) | Ne |
-| `/playtest/run` | Spieltest | Playtest (nové) | Ne |
-| `/ai/chat` | Chat | ChatPanel | Ne |
-| `/system/agents` | Agent registry | WorkspaceModules | Yes |
-| `/analytics/*` | Dashboard | Dashboard | Volitelně |
-| `/repair/*` | Studio sync | WorkspaceRepairPanel | No |
+| Endpoint               | Použití         | Komponenta             | Caching?             |
+| ---------------------- | --------------- | ---------------------- | -------------------- |
+| `/projects`            | Seznam projektů | ProjectsContext        | Yes (TanStack Query) |
+| `/projects/:id`        | Detail projektu | ProjectCard, Workspace | Yes                  |
+| `/projects/export`     | Manifest        | WorkspaceStageCanvas   | Volitelně            |
+| `/studio/sync/project` | Snapshot        | Playtest (nové)        | Ne                   |
+| `/playtest/run`        | Spieltest       | Playtest (nové)        | Ne                   |
+| `/ai/chat`             | Chat            | ChatPanel              | Ne                   |
+| `/system/agents`       | Agent registry  | WorkspaceModules       | Yes                  |
+| `/analytics/*`         | Dashboard       | Dashboard              | Volitelně            |
+| `/repair/*`            | Studio sync     | WorkspaceRepairPanel   | No                   |
 
 ---
 
 ## Husky (husky) závislosti
 
 ### Pro lint/formátování:
+
 - `eslint` - konfigurace v package.json
 - `prettier` - formátování
 - `typescript` - type checking
 
 ### Pro build:
+
 - `vite` - bundler
 - `@tanstack/react-router` - routing
 - `@tanstack/react-query` - data fetching
 
 ### Pro testy:
+
 - `vitest` - unit testy
 - `@testing-library/react` - komponentní testy
 
@@ -201,20 +212,22 @@ export interface Project {
 ## Nároky na externální knihovny
 
 ### Již integrované:
-| Knihovna | Verze | Použití |
-|----------|-------|---------|
-| lucide-react | ~0.324 | Ikony |
-| sonner | ~1.2 | Toast notifikace |
-| @tanstack/react-router | ~1.0 | Routing |
-| @tanstack/react-query | ~5.0 | Data fetching |
-| clsx | ~2.1 | Třídy klasování |
+
+| Knihovna               | Verze  | Použití          |
+| ---------------------- | ------ | ---------------- |
+| lucide-react           | ~0.324 | Ikony            |
+| sonner                 | ~1.2   | Toast notifikace |
+| @tanstack/react-router | ~1.0   | Routing          |
+| @tanstack/react-query  | ~5.0   | Data fetching    |
+| clsx                   | ~2.1   | Třídy klasování  |
 
 ### Potenciálně potřebné pro Playtest:
-| Knihovna | Verze | Použití | Riziko |
-|----------|-------|---------|--------|
-| three | ~0.160 | 3D viewport | Bundle size |
-| @monaco-editor/react | ~4.6 | Luau editor | Licensing |
-| @fontsource/monaco | ~4.4 | Font | Bundle |
+
+| Knihovna             | Verze  | Použití     | Riziko      |
+| -------------------- | ------ | ----------- | ----------- |
+| three                | ~0.160 | 3D viewport | Bundle size |
+| @monaco-editor/react | ~4.6   | Luau editor | Licensing   |
+| @fontsource/monaco   | ~4.4   | Font        | Bundle      |
 
 ---
 
@@ -223,14 +236,17 @@ export interface Project {
 ### Reality Check - API Contracty
 
 **endpoint**: `GET /projects`
+
 - Očekává: `[{id, name, description, gameType, genre, ...}]`
 - Frontend používá: `toFrontendProject()` pro transformaci
 
 **endpoint**: `POST /projects`
+
 - Očekává: `{name, type, genre, description, difficulty, players, targetAudience}`
 - Frontend posílá: `gameType` jako `type` (BUG POTENTIAL)
 
 **endpoint**: `POST /projects/:id/generate`
+
 - Očekává: `{userId?}` s `Idempotency-Key` header
 - Frontend posílá: `userId` volitelně
 
@@ -239,10 +255,12 @@ export interface Project {
 ## Deployment dependencies
 
 ### Git hooks (pokud použity)
+
 - `pre-commit` - ESLint + Prettier
 - `pre-push` - Typ check
 
 ### CI/CD pipeline
+
 - Build příkaz: `npm run build`
 - Test příkaz: `npm run test`
 - Lint příkaz: `npm run lint`
@@ -252,31 +270,37 @@ export interface Project {
 ## Priority implementačního order (dle závislostí)
 
 ### Fáze 0: Přípravné práce (může běžet paralelně)
+
 1. **AppLayout.tsx** - 60px sidebar
 2. **ProjectsContext.tsx** - ověření coverUrl podpory
 3. **Constants** - ověření žánrů
 
 ### Fáze 1: Layout změny (sledované závislosti)
+
 1. AppLayout.tsx (60px sidebar)
 2. projects.$projectId.tsx (3-sloupcový layout)
 3. WorkspaceWorkflowRail.tsx (stage mapping preparation)
 
 ### Fáze 2: Workflow komponenty
+
 1. Stage mapping funkce
 2. ChatPanel.tsx (přehrnout do layoutu)
 3. WorkspaceStageCanvas.tsx (upravit pro nový layout)
 
 ### Fáze 3: Dashboard/Projecty
+
 1. dashboard.tsx (StudioCapabilities removal)
 2. ProjectCard.tsx (coverUrl)
 3. projects.new.tsx (prompt-first)
 
 ### Fáze 4: Quality Scorecard
+
 1. QualityScorecard.tsx (nová)
 2. WorkspaceModules.tsx (validace stage)
 3. WorkspaceStageCanvas.tsx (náhrada JSON)
 
 ### Fáže 5: Playtest (nezávislé)
+
 1. Playtest komponenty (paralelně)
 2. Route registrace
 3. Integration testy
@@ -285,22 +309,24 @@ export interface Project {
 
 ## Blocking dependencies (co zastaví pokračování)
 
-| Dependence | Blocking? | Důvod | Řešení |
-|------------|-----------|-------|--------|
-| Backend stage hodnoty | ANO | Stage změny mohou selhat | Stage mapping funkce |
-| Cover URL kvalita | NE | Fallback existuje | Gradient fallback |
-| 3D knihovna | NE | Volitelná pro MVP | Placeholder + TODO |
-| StudioCapabilities API | NE | Jen UI komponenta | Odstranění UI |
+| Dependence             | Blocking? | Důvod                    | Řešení               |
+| ---------------------- | --------- | ------------------------ | -------------------- |
+| Backend stage hodnoty  | ANO       | Stage změny mohou selhat | Stage mapping funkce |
+| Cover URL kvalita      | NE        | Fallback existuje        | Gradient fallback    |
+| 3D knihovna            | NE        | Volitelná pro MVP        | Placeholder + TODO   |
+| StudioCapabilities API | NE        | Jen UI komponenta        | Odstranění UI        |
 
 ---
 
 ## Monitoring po nasazení
 
 ### Key metrics to watch:
+
 1. **Console errors** - zejména stage-related
 2. **Layout shift** - Core Web Vitals
 3. **API response times** - především /projects/:id/export
 4. **User feedback** - ztráta funkcí
 
 ---
-*Zařazeno: 2026-12-03*
+
+_Zařazeno: 2026-12-03_
