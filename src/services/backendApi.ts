@@ -11,6 +11,11 @@ import type {
   CreateCustomAgentInput,
   UpdateCustomAgentInput,
   TierLimitsCheck,
+  SubscriptionStatus,
+  CheckoutSession,
+  PortalSession,
+  ApiKey,
+  ApiKeyInfo,
 } from "@/types";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
@@ -480,6 +485,12 @@ export const backendApi = {
         `/platform/users/${encodeURIComponent(id)}/preferences`,
         json("PUT", preferences),
       ),
+    async delete(id: string, confirmationCode: string) {
+      return request<{ deleted: boolean }>(
+        `/platform/users/${encodeURIComponent(id)}`,
+        json("DELETE", { confirmationCode }),
+      );
+    },
   },
 
   projects: {
@@ -1094,6 +1105,47 @@ export const backendApi = {
     async checkLimits() {
       // Backend endpoint uses userId from auth token as :id param
       return request<TierLimitsCheck>(`/platform/custom-agents/check-limits`);
+    },
+  },
+
+  // ─── API Keys ─────────────────────────────────────────────────────────────
+
+  apiKeys: {
+    async list(): Promise<ApiKey[]> {
+      return request<ApiKey[]>(`/platform/api-keys`);
+    },
+    async create(input: {
+      label?: string;
+      capabilities?: string[];
+      resourceScopes?: string[];
+    }): Promise<ApiKeyInfo> {
+      return request<ApiKeyInfo>(`/platform/api-keys`, json("POST", input));
+    },
+    async delete(id: string): Promise<{ revoked: boolean }> {
+      return request<{ revoked: boolean }>(
+        `/platform/api-keys/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      );
+    },
+  },
+
+  // ─── Billing ───────────────────────────────────────────────────────────────
+
+  billing: {
+    async createCheckoutSession(planId: string) {
+      return request<CheckoutSession>(
+        `/api/billing/checkout`,
+        json("POST", { planId }),
+      );
+    },
+    async createPortalSession() {
+      return request<PortalSession>(
+        `/api/billing/portal`,
+        json("POST", {}),
+      );
+    },
+    async getSubscriptionStatus() {
+      return request<SubscriptionStatus>("/api/billing/subscription");
     },
   },
 };

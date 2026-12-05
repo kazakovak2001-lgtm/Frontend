@@ -205,3 +205,41 @@ export interface TierLimitsCheck {
   currentCount?: number;
   maxCustomAgents?: number;
 }
+
+// ─── Billing Types ───────────────────────────────────────────────────────────
+
+export interface SubscriptionStatus {
+  subscriptionId: string;
+  customerId: string;
+  status: "active" | "canceled" | "past_due" | "incomplete" | "incomplete_expired" | "unpaid" | "trialing" | "expired";
+  currentPeriodStart: string;
+  currentPeriodEnd: string;
+  cancelAtPeriodEnd: boolean;
+  priceId?: string;
+  plan: "Free" | "Pro" | "Studio";
+}
+
+export interface CheckoutSession {
+  url: string;
+}
+
+export interface PortalSession {
+  url: string;
+}
+
+// ─── API Keys Types ────────────────────────────────────────────────────────────
+
+export interface ApiKey {
+  id: string;
+  createdAt: string;
+  label?: string;
+  capabilities: string[];
+  resourceScopes: string[];
+  revokedAt?: string;
+}
+
+export interface ApiKeyInfo {
+  id: string;
+  key: string;
+  createdAt: string;
+}
