@@ -1,9 +1,22 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useCallback, useEffect, useRef } from "react";
 import {
   loadWorkspaceReadModel,
   type WorkspaceReadModel,
 } from "@/services/workspaceReadModel";
-import { createProjectRequestGuard } from "@/services/projectRequestGuard";
+import {
+  createProjectRequestGuard,
+  type ProjectRequestGuard,
+  type ProjectRequestToken,
+} from "@/services/projectRequestGuard";
+
+/**
+ * React Query klíč pro workspace data.
+ * Každý project má svůj vlastní klíč.
+ */
+function workspaceQueryKey(projectId: string) {
+  return ["workspace", projectId] as const;
+}
 
 export interface ProjectWorkspaceDataState {
   data?: WorkspaceReadModel;
@@ -14,67 +27,128 @@ export interface ProjectWorkspaceDataState {
 }
 
 /**
- * Loads the canonical persisted Workspace data over the existing backend API.
- * The hook owns request cancellation semantics but does not duplicate project,
- * chat, realtime, or generation state stores.
+ * Hook pro načítání workspace dat pomocí React Query.
  *
- * `refresh` is handed out to callers that may invoke it long after this
- * hook's project has changed (e.g. after an unrelated mutation elsewhere in
- * the workspace route resolves). A stale call must never publish over a
- * newer project's data, so every call is tagged with the project id it was
- * created for and checked against both that identity and request ordering
- * before touching state - a shared, project-unaware counter alone lets a
- * stale call look "current" simply because nothing newer has incremented it
- * yet for the project it actually belongs to.
+ * Využívá:
+ * - QueryClient pro caching a dedupe
+ * - Request guard pro ochranu proti zastaralým odpovědám při změně projectu
+ * - Optimistic updates pro mutace (přes refreshMutation)
  */
 export function useProjectWorkspaceData(
   projectId: string,
 ): ProjectWorkspaceDataState {
-  const [data, setData] = useState<WorkspaceReadModel>();
-  const [loading, setLoading] = useState(true);
-  const [refreshing, setRefreshing] = useState(false);
-  const [error, setError] = useState<string>();
-  const guard = useRef(createProjectRequestGuard(projectId)).current;
+  // Guard je inicializován jednou a stabilní kvůli useRef
+  const guardRef = useRef<ProjectRequestGuard | null>(null);
+  if (guardRef.current === null) {
+    guardRef.current = createProjectRequestGuard(projectId);
+  }
 
-  const refresh = useCallback(async () => {
-    const token = guard.begin(projectId);
-    setRefreshing(true);
-    setError(undefined);
+  const queryClient = useQueryClient();
 
-    try {
-      const next = await loadWorkspaceReadModel(projectId);
-      if (guard.isCurrent(token)) {
-        setData(next);
-      }
-      return next;
-    } catch (cause) {
-      const message =
-        cause instanceof Error
-          ? cause.message
-          : "Workspace data is unavailable";
-      if (guard.isCurrent(token)) {
-        setError(message);
-      }
-      return undefined;
-    } finally {
-      if (guard.isCurrent(token)) {
-        setLoading(false);
-        setRefreshing(false);
-      }
-    }
-  }, [projectId, guard]);
+  // Query pro načítání dat
+  const {
+    data,
+    isLoading: loading,
+    error: queryError,
+    refetch,
+    isFetching: refreshingRaw,
+  } = useQuery({
+    queryKey: workspaceQueryKey(projectId),
+    queryFn: async () => {
+      return loadWorkspaceReadModel(projectId);
+    },
+    // Data jsou fresh po 5 minutách
+    staleTime: 5 * 60 * 1000,
+    // Disable retry for cleaner error handling in tests
+    retry: false,
+    // Přerušit fetch při změně projectu
+    enabled: !!projectId,
+  });
 
+  // Extrahování chyby - handle both Error objects and string errors
+  const error = queryError
+    ? queryError instanceof Error
+      ? queryError.message
+      : String(queryError)
+    : undefined;
+
+  // Reset guardu při změně projectId
+  const guard = guardRef.current;
   useEffect(() => {
     guard.setActiveProject(projectId);
-    setData(undefined);
-    setLoading(true);
-    setError(undefined);
-    void refresh();
-
     return () => {
       guard.invalidate();
     };
-  }, [projectId, refresh, guard]);
+  }, [projectId, guard]);
 
-  return { data, loading, refreshing, error, refresh };
+  // Refresh metoda - manuální refresh nebo po mutaci
+  const refresh = useCallback(async () => {
+    const token = guardRef.current!.begin(projectId);
+
+    try {
+      const result = await queryClient.fetchQuery({
+        queryKey: workspaceQueryKey(projectId),
+        queryFn: async () => {
+          const next = await loadWorkspaceReadModel(projectId);
+          if (!guardRef.current!.isCurrent(token)) {
+            return data; // Nepoužít zastaralé data
+          }
+          return next;
+        },
+        // Vynutit fresh fetch
+        staleTime: 0,
+      });
+
+      if (guardRef.current!.isCurrent(token)) {
+        return result;
+      }
+      return data;
+    } catch (cause) {
+      if (guardRef.current!.isCurrent(token)) {
+        const message =
+          cause instanceof Error
+            ? cause.message
+            : "Workspace data is unavailable";
+        // Vyčistit chybový stav v query clientu
+        queryClient.setQueryData(workspaceQueryKey(projectId), (old) => ({
+          ...(old as WorkspaceReadModel),
+          degradedSources: [
+            ...((old as WorkspaceReadModel)?.degradedSources ?? []),
+            message,
+          ],
+        })) as WorkspaceReadModel;
+      }
+      return undefined;
+    }
+  }, [projectId, queryClient, data]);
+
+  // Vymazání workspace dat - užitečné při změně projectu
+  const resetOnError = useCallback(() => {
+    if (error) {
+      queryClient.removeQueries({
+        queryKey: workspaceQueryKey(projectId),
+        exact: true,
+      });
+    }
+  }, [error, queryClient, projectId]);
+
+  // Automatické vymazání chybových stavů
+  useEffect(() => {
+    if (error) {
+      resetOnError();
+    }
+  }, [error, resetOnError]);
+
+  const refreshing = refreshingRaw;
+
+  return {
+    data,
+    loading,
+    refreshing,
+    error,
+    refresh: async () => {
+      guardRef.current!.invalidate(); // Invalidiovat guard před novým fetch
+      return refresh();
+    },
+  };
 }

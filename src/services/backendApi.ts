@@ -1,4 +1,22 @@
-import type { ChatMessage, Project, User } from "@/types";
+import type {
+  ChatMessage,
+  Project,
+  User,
+  Team,
+  TeamMember,
+  TeamInvitation,
+  TeamRole,
+  TeamActivityItem,
+  CustomAgentDefinition,
+  CreateCustomAgentInput,
+  UpdateCustomAgentInput,
+  TierLimitsCheck,
+  SubscriptionStatus,
+  CheckoutSession,
+  PortalSession,
+  ApiKey,
+  ApiKeyInfo,
+} from "@/types";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
 import {
@@ -256,6 +274,50 @@ function toFrontendUser(raw: JsonRecord): User {
   };
 }
 
+function toFrontendTeam(raw: JsonRecord): Team {
+  return {
+    id: String(raw.id),
+    name: String(raw.name),
+    slug: String(raw.slug),
+    description:
+      typeof raw.description === "string" ? raw.description : undefined,
+    ownerId: String(raw.ownerId),
+    plan:
+      String(raw.plan ?? raw.tier ?? "free").toLowerCase() === "studio"
+        ? "Studio"
+        : String(raw.plan ?? raw.tier ?? "free").toLowerCase() === "pro"
+          ? "Pro"
+          : "Free",
+    createdAt: String(raw.createdAt),
+    updatedAt: String(raw.updatedAt),
+  };
+}
+
+function toFrontendMembership(raw: JsonRecord): TeamMember {
+  return {
+    id: String(raw.id),
+    teamId: String(raw.teamId),
+    userId: String(raw.userId),
+    user: toFrontendUser(raw.user as JsonRecord),
+    role: String(raw.role) as TeamRole,
+    joinedAt: String(raw.joinedAt),
+  };
+}
+
+function toFrontendInvitation(raw: JsonRecord): TeamInvitation {
+  return {
+    id: String(raw.id),
+    teamId: String(raw.teamId),
+    team: toFrontendTeam(raw.team as JsonRecord),
+    email: String(raw.email),
+    role: String(raw.role) as TeamRole,
+    invitedBy: toFrontendUser(raw.invitedBy as JsonRecord),
+    invitedAt: String(raw.invitedAt),
+    expiresAt: String(raw.expiresAt),
+    status: String(raw.status) as TeamInvitation["status"],
+  };
+}
+
 export function projectToBlueprint(project: Project): JsonRecord {
   return {
     id: project.id,
@@ -299,7 +361,50 @@ export function projectToBlueprint(project: Project): JsonRecord {
 }
 
 function projectIntent(project: Project) {
-  return `Build ${project.name}, a ${project.genre} ${project.gameType}: ${project.description}`;
+  // The planning DAG and the autonomous session both run on the saved brief,
+  // not only on the top-level fields. `gameConcept` and `mapEnvironment` are
+  // persisted through `PUT /projects/:id` (the Define windows) and the
+  // backend treats them as canonical for generation. Without this, the
+  // orchestrator would plan a generic `name + genre + description` even when
+  // the user filled in vision, gameplay loop, core mechanics, world theme,
+  // environment type, etc. The co-pilot's "approval" of those proposals
+  // (Phase B) lands in the same fields, so the planner must see them too.
+  const intent = [
+    project.name,
+    project.description.trim() ? project.description : undefined,
+  ]
+    .filter(Boolean)
+    .join(": ");
+  const concept = project.gameConcept;
+  if (!concept) return intent;
+  const sections = [
+    concept.vision && `Vision: ${concept.vision}`,
+    concept.gameplayLoop && `Gameplay loop: ${concept.gameplayLoop}`,
+    concept.coreMechanics?.length &&
+      `Core mechanics: ${concept.coreMechanics.join(", ")}`,
+    concept.playerExperience &&
+      `Player experience: ${concept.playerExperience}`,
+    concept.designConstraints?.length &&
+      `Design constraints: ${concept.designConstraints.join(", ")}`,
+  ].filter(Boolean);
+  if (!sections.length) return intent;
+  return `${intent} [${sections.join(" · ")}]`;
+}
+
+function projectPlanningConstraints(project: Project) {
+  // The constraints array is passed to `/plan/create` as hard guardrails.
+  // Top-level difficulty/players are the product-level constraints; the
+  // user-stated `designConstraints` list from the Game Concept window is a
+  // design-level constraint that the planner must respect.
+  const constraints: string[] = [
+    `Difficulty: ${project.difficulty}`,
+    `Players: ${project.players}`,
+  ];
+  const designConstraints = project.gameConcept?.designConstraints;
+  if (designConstraints?.length) {
+    constraints.push(...designConstraints.map((c) => `Design: ${c}`));
+  }
+  return constraints;
 }
 
 function projectDomainGenre(project: Project) {
@@ -380,6 +485,12 @@ export const backendApi = {
         `/platform/users/${encodeURIComponent(id)}/preferences`,
         json("PUT", preferences),
       ),
+    async delete(id: string, confirmationCode: string) {
+      return request<{ deleted: boolean }>(
+        `/platform/users/${encodeURIComponent(id)}`,
+        json("DELETE", { confirmationCode }),
+      );
+    },
   },
 
   projects: {
@@ -588,10 +699,7 @@ export const backendApi = {
           "/plan/create",
           json("POST", {
             intent: projectIntent(project),
-            constraints: [
-              `Difficulty: ${project.difficulty}`,
-              `Players: ${project.players}`,
-            ],
+            constraints: projectPlanningConstraints(project),
             projectId: project.id,
           }),
         );
@@ -855,6 +963,189 @@ export const backendApi = {
         request(`/chat/conversation/${encodeURIComponent(conversationId)}`, {
           method: "DELETE",
         }),
+    },
+  },
+
+  team: {
+    async getCurrent() {
+      return request<JsonRecord>("/team/current").then((data) => ({
+        team: data.team ? toFrontendTeam(data.team as JsonRecord) : null,
+        membership: data.membership
+          ? toFrontendMembership(data.membership as JsonRecord)
+          : null,
+      }));
+    },
+    async create(input: { name: string; description?: string }) {
+      return toFrontendTeam(
+        await request<JsonRecord>("/team", json("POST", input)),
+      );
+    },
+    async update(teamId: string, patch: Partial<Team>) {
+      return toFrontendTeam(
+        await request<JsonRecord>(
+          `/team/${encodeURIComponent(teamId)}`,
+          json("PATCH", patch),
+        ),
+      );
+    },
+    async members(teamId: string) {
+      const data = await request<JsonRecord[]>(
+        `/team/${encodeURIComponent(teamId)}/members`,
+      );
+      return data.map(toFrontendMembership);
+    },
+    async invite(teamId: string, input: { email: string; role: TeamRole }) {
+      return toFrontendInvitation(
+        await request<JsonRecord>(
+          `/team/${encodeURIComponent(teamId)}/invitations`,
+          json("POST", input),
+        ),
+      );
+    },
+    async removeMember(teamId: string, userId: string) {
+      await request(
+        `/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+        { method: "DELETE" },
+      );
+    },
+    async updateMemberRole(teamId: string, userId: string, role: TeamRole) {
+      return toFrontendMembership(
+        await request<JsonRecord>(
+          `/team/${encodeURIComponent(teamId)}/members/${encodeURIComponent(userId)}`,
+          json("PATCH", { role }),
+        ),
+      );
+    },
+    async invitations(teamId: string) {
+      const data = await request<JsonRecord[]>(
+        `/team/${encodeURIComponent(teamId)}/invitations`,
+      );
+      return data.map(toFrontendInvitation);
+    },
+    async cancelInvitation(teamId: string, invitationId: string) {
+      await request(
+        `/team/${encodeURIComponent(teamId)}/invitations/${encodeURIComponent(invitationId)}`,
+        { method: "DELETE" },
+      );
+    },
+    async acceptInvitation(invitationId: string) {
+      return toFrontendMembership(
+        await request<JsonRecord>(
+          `/team/invitations/${encodeURIComponent(invitationId)}/accept`,
+          { method: "POST" },
+        ),
+      );
+    },
+    async declineInvitation(invitationId: string) {
+      await request(
+        `/team/invitations/${encodeURIComponent(invitationId)}/decline`,
+        { method: "POST" },
+      );
+    },
+    async leaveTeam(teamId: string) {
+      await request(`/team/${encodeURIComponent(teamId)}/leave`, {
+        method: "POST",
+      });
+    },
+    async deleteTeam(teamId: string) {
+      await request(`/team/${encodeURIComponent(teamId)}`, {
+        method: "DELETE",
+      });
+    },
+    async activity(teamId: string) {
+      const data = await request<JsonRecord[]>(
+        `/team/${encodeURIComponent(teamId)}/activity`,
+      );
+      return data.map((raw): TeamActivityItem => ({
+        id: String(raw.id),
+        action: String(raw.action) as TeamActivityItem["action"],
+        userId: String(raw.userId),
+        userName: String(raw.userName),
+        userEmail: typeof raw.userEmail === "string" ? raw.userEmail : undefined,
+        teamId: String(raw.teamId),
+        teamName: String(raw.teamName),
+        role: raw.role ? (String(raw.role) as TeamRole) : undefined,
+        timestamp: String(raw.timestamp),
+      }));
+    },
+  },
+
+  // ─── Custom Agents ───────────────────────────────────────────────────────
+
+  customAgents: {
+    async list() {
+      const data = await request<CustomAgentDefinition[]>(
+        "/platform/custom-agents",
+      );
+      return data;
+    },
+    async get(id: string) {
+      return request<CustomAgentDefinition>(
+        `/platform/custom-agents/${encodeURIComponent(id)}`,
+      );
+    },
+    async create(input: CreateCustomAgentInput) {
+      return request<CustomAgentDefinition>(
+        "/platform/custom-agents",
+        json("POST", input),
+      );
+    },
+    async update(id: string, updates: UpdateCustomAgentInput) {
+      return request<CustomAgentDefinition>(
+        `/platform/custom-agents/${encodeURIComponent(id)}`,
+        json("PATCH", updates),
+      );
+    },
+    async delete(id: string) {
+      return request<{ deleted: boolean }>(
+        `/platform/custom-agents/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      );
+    },
+    async checkLimits() {
+      // Backend endpoint uses userId from auth token as :id param
+      return request<TierLimitsCheck>(`/platform/custom-agents/check-limits`);
+    },
+  },
+
+  // ─── API Keys ─────────────────────────────────────────────────────────────
+
+  apiKeys: {
+    async list(): Promise<ApiKey[]> {
+      return request<ApiKey[]>(`/platform/api-keys`);
+    },
+    async create(input: {
+      label?: string;
+      capabilities?: string[];
+      resourceScopes?: string[];
+    }): Promise<ApiKeyInfo> {
+      return request<ApiKeyInfo>(`/platform/api-keys`, json("POST", input));
+    },
+    async delete(id: string): Promise<{ revoked: boolean }> {
+      return request<{ revoked: boolean }>(
+        `/platform/api-keys/${encodeURIComponent(id)}`,
+        { method: "DELETE" },
+      );
+    },
+  },
+
+  // ─── Billing ───────────────────────────────────────────────────────────────
+
+  billing: {
+    async createCheckoutSession(planId: string) {
+      return request<CheckoutSession>(
+        `/api/billing/checkout`,
+        json("POST", { planId }),
+      );
+    },
+    async createPortalSession() {
+      return request<PortalSession>(
+        `/api/billing/portal`,
+        json("POST", {}),
+      );
+    },
+    async getSubscriptionStatus() {
+      return request<SubscriptionStatus>("/api/billing/subscription");
     },
   },
 };

@@ -1,22 +1,23 @@
 import {
-  Bot,
+  ChevronDown,
   Download,
   History,
   Plug,
   RefreshCw,
   Settings2,
 } from "lucide-react";
-import { AgentCard } from "@/components/agents/AgentCard";
 import { ChatPanel } from "@/components/chat/ChatPanel";
-import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
-import { EmptyState } from "@/components/EmptyState";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { GameCreationWindows } from "@/components/workspace/GameCreationWindows";
+import {
+  GameCreationWindows,
+  type DesignDraft,
+} from "@/components/workspace/GameCreationWindows";
 import type { GameCreationWindow } from "@/components/workspace/gameCreationWindow";
+import { WorkspaceAgentPipeline } from "@/components/workspace/WorkspaceAgentPipeline";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
 import { WorkspaceRepairPanel } from "@/components/workspace/WorkspaceRepairPanel";
 import { WorkspaceRunSummary } from "@/components/workspace/WorkspaceRunSummary";
@@ -33,19 +34,26 @@ import {
   studioBridgeFieldMarker,
   type StudioBridgeFieldKey,
 } from "@/services/workspaceStudioBridgeFields";
-import type { Agent, LogEntry, Project } from "@/types";
+import type { Agent, Project } from "@/types";
 import { formatDate } from "@/utils/format";
 import { cn } from "@/lib/utils";
+
+// Map UI stage names to workspace module stages for backend compatibility
+function mapStageToWorkspace(
+  stage: WorkspaceStage,
+): "define" | "generate" | "validate" | "integrate" | "operate" {
+  if (stage === "build") return "generate";
+  if (stage === "export") return "integrate";
+  return stage;
+}
 
 export function WorkspaceStageCanvas({
   activeStage,
   project,
   workspace,
   workspaceRefreshing,
-  realtimeConnected,
   currentStep,
   agents,
-  logs,
   activeRunStatus,
   progress,
   busy,
@@ -62,15 +70,14 @@ export function WorkspaceStageCanvas({
   activeWindow,
   onWindowChange,
   onSaveDesign,
+  onDraftChange,
 }: {
   activeStage: WorkspaceStage;
   project: Project;
   workspace?: WorkspaceReadModel;
   workspaceRefreshing: boolean;
-  realtimeConnected: boolean;
   currentStep?: string;
   agents: Agent[];
-  logs: LogEntry[];
   activeRunStatus?: string;
   progress: number;
   busy?: string;
@@ -87,6 +94,7 @@ export function WorkspaceStageCanvas({
   activeWindow: GameCreationWindow;
   onWindowChange: (next: GameCreationWindow) => void;
   onSaveDesign: (patch: Partial<Project>) => Promise<void>;
+  onDraftChange?: (draft: DesignDraft) => void;
 }) {
   const manifest = workspace?.manifest;
   const readiness = workspace?.readiness;
@@ -102,9 +110,9 @@ export function WorkspaceStageCanvas({
       <StageSection
         id="define-stage-title"
         title="Define the project"
-        description="Clarify the game brief, inspect the persisted blueprint and continue the AI conversation."
+        description="Describe the game brief and save it. Use the AI Co-pilot to refine it, then continue to the next stage."
       >
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.9fr)]">
+        <div className="grid grid-cols-1 gap-6">
           <div className="space-y-6">
             {project.coverUrl ? (
               <Card className="overflow-hidden border-border/60 bg-card/50 p-0">
@@ -114,50 +122,49 @@ export function WorkspaceStageCanvas({
                   className="aspect-video w-full object-cover"
                 />
               </Card>
-            ) : (
-              <Card className="flex items-center justify-between gap-4 border-dashed border-border/60 bg-card/30 p-5">
-                <div>
-                  <p className="font-medium">No intro cover yet</p>
-                  <p className="text-sm text-muted-foreground">
-                    Generate and persist a cover for this project.
-                  </p>
-                </div>
-                <CoverGeneratorDialog project={project} />
-              </Card>
-            )}
+            ) : null}
 
             <GameCreationWindows
               project={project}
               activeWindow={activeWindow}
               onWindowChange={onWindowChange}
               onSave={onSaveDesign}
+              onDraftChange={onDraftChange}
             />
 
-            <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-              {[
-                { label: "Game type", value: project.gameType },
-                { label: "Genre", value: project.genre },
-                { label: "Difficulty", value: project.difficulty },
-                { label: "Players", value: project.players },
-                { label: "Target audience", value: project.targetAudience },
-                { label: "Created", value: formatDate(project.createdAt) },
-                { label: "Updated", value: formatDate(project.updatedAt) },
-                {
-                  label: "Conversations",
-                  value: String(workspace?.conversations.length ?? 0),
-                },
-              ].map((item) => (
-                <Card
-                  key={item.label}
-                  className="border-border/60 bg-card/50 p-4"
-                >
-                  <p className="text-xs text-muted-foreground">{item.label}</p>
-                  <p className="mt-1 truncate font-medium">
-                    {item.value || "Not set"}
-                  </p>
-                </Card>
-              ))}
-            </div>
+            <details className="group rounded-xl border border-border/60 bg-card/30">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium">
+                Project details
+                <span className="text-xs font-normal text-muted-foreground">
+                  Set when the project was created
+                </span>
+              </summary>
+              <div className="grid gap-4 p-4 pt-0 sm:grid-cols-2 xl:grid-cols-4">
+                {[
+                  { label: "Game type", value: project.gameType },
+                  { label: "Difficulty", value: project.difficulty },
+                  { label: "Players", value: project.players },
+                  { label: "Created", value: formatDate(project.createdAt) },
+                  { label: "Updated", value: formatDate(project.updatedAt) },
+                  {
+                    label: "Conversations",
+                    value: String(workspace?.conversations.length ?? 0),
+                  },
+                ].map((item) => (
+                  <Card
+                    key={item.label}
+                    className="border-border/60 bg-card/50 p-4"
+                  >
+                    <p className="text-xs text-muted-foreground">
+                      {item.label}
+                    </p>
+                    <p className="mt-1 truncate font-medium">
+                      {item.value || "Not set"}
+                    </p>
+                  </Card>
+                ))}
+              </div>
+            </details>
 
             <Card className="border-border/60 bg-card/50 p-5">
               <div className="flex flex-wrap items-start justify-between gap-3">
@@ -180,8 +187,7 @@ export function WorkspaceStageCanvas({
                 </Badge>
               </div>
               {manifest?.blueprint ? (
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-3">
-                  <DataField label="Name" value={manifest.blueprint.name} />
+                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
                   <DataField label="Status" value={manifest.blueprint.status} />
                   <DataField
                     label="Version"
@@ -195,24 +201,16 @@ export function WorkspaceStageCanvas({
               )}
             </Card>
           </div>
-
-          <ChatPanel project={project} />
         </div>
-
-        <ToolSection
-          title="Definition intelligence"
-          description="Use existing knowledge, design and agent-memory services to strengthen the brief before generation."
-        >
-          <WorkspaceModules project={project} stage="define" />
-        </ToolSection>
       </StageSection>
     );
   }
 
-  if (activeStage === "generate") {
+  // Build stage - maps to backend "generate"
+  if (activeStage === "build") {
     return (
       <StageSection
-        id="generate-stage-title"
+        id="build-stage-title"
         title="Generate the experience"
         description="Track the active execution, agent activity and live pipeline events."
       >
@@ -224,97 +222,7 @@ export function WorkspaceStageCanvas({
           latestExecution={workspace?.latestExecution}
         />
 
-        <div className="grid gap-6 2xl:grid-cols-[minmax(0,1fr)_minmax(360px,0.8fr)]">
-          <Card className="border-border/60 bg-card/50 p-5">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <div>
-                <h2 className="font-semibold">Generation agents</h2>
-                <p className="text-sm text-muted-foreground">
-                  Live agents take precedence over the persisted registry.
-                </p>
-              </div>
-              <Badge variant="outline" className="border-border/60">
-                {agents.length} agents
-              </Badge>
-            </div>
-            {agents.length ? (
-              <div className="grid gap-4 sm:grid-cols-2">
-                {agents.map((agent) => (
-                  <AgentCard key={agent.id} agent={agent} />
-                ))}
-              </div>
-            ) : (
-              <EmptyState
-                icon={<Bot className="h-6 w-6" />}
-                title="No agents reported"
-                description="Start generation to receive live agent activity."
-              />
-            )}
-          </Card>
-
-          <Card className="border-border/60 bg-card/50 p-4">
-            <div className="mb-3 flex items-center justify-between gap-3 px-2">
-              <div>
-                <h2 className="font-semibold">Live activity</h2>
-                <p className="text-xs text-muted-foreground">
-                  Socket.IO project events for the current session.
-                </p>
-              </div>
-              <Badge
-                variant="outline"
-                className={
-                  realtimeConnected
-                    ? "border-success/40 text-success"
-                    : "border-warning/40 text-warning"
-                }
-              >
-                {realtimeConnected ? "Connected" : "Offline"}
-              </Badge>
-            </div>
-            {logs.length ? (
-              <div className="max-h-[48vh] space-y-1 overflow-auto font-mono text-xs">
-                {logs.map((log) => (
-                  <div
-                    key={log.id}
-                    className="flex gap-3 rounded-lg px-2 py-1.5 hover:bg-accent/50"
-                  >
-                    <span className="text-muted-foreground/60">
-                      {new Date(log.timestamp).toLocaleTimeString()}
-                    </span>
-                    <span
-                      className={cn(
-                        "uppercase",
-                        log.level === "error"
-                          ? "text-destructive"
-                          : log.level === "warning"
-                            ? "text-warning"
-                            : log.level === "success"
-                              ? "text-success"
-                              : "text-muted-foreground",
-                      )}
-                    >
-                      [{log.level}]
-                    </span>
-                    <span>{log.message}</span>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <p className="py-10 text-center text-sm text-muted-foreground">
-                {realtimeConnected
-                  ? "Connected. Pipeline events will appear here."
-                  : "Realtime connection is unavailable."}
-              </p>
-            )}
-          </Card>
-        </div>
-
-        <ToolSection
-          title="Generation controls"
-          description="Plan agent execution, inspect the DAG, compile the project and assemble Lua through the existing backend services."
-        >
-          <WorkspaceModules project={project} stage="generate" />
-        </ToolSection>
+        <WorkspaceAgentPipeline agents={agents} />
       </StageSection>
     );
   }
@@ -337,10 +245,10 @@ export function WorkspaceStageCanvas({
     );
   }
 
-  if (activeStage === "integrate") {
+  if (activeStage === "export") {
     return (
       <StageSection
-        id="integrate-stage-title"
+        id="export-stage-title"
         title="Integrate and export"
         description="Inspect the generated package, download the manifest and manage the Roblox Studio bridge."
       >
@@ -370,9 +278,45 @@ export function WorkspaceStageCanvas({
               </div>
             </div>
             {manifest ? (
-              <pre className="max-h-[55vh] overflow-auto rounded-xl bg-background/70 p-4 font-mono text-xs text-muted-foreground">
-                {JSON.stringify(manifest, null, 2)}
-              </pre>
+              <div className="space-y-3">
+                <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  {(() => {
+                    const latest = manifest.executions?.[0];
+                    const steps = latest?.pipeline_steps ?? [];
+                    const done = steps.filter(
+                      (step) => step.status === "completed",
+                    ).length;
+                    return [
+                      ["Manifest", `v${manifest.version}`],
+                      ["Blueprint", `v${manifest.blueprint?.version ?? "?"}`],
+                      ["Executions", String(manifest.executions?.length ?? 0)],
+                      [
+                        "Latest steps",
+                        steps.length ? `${done}/${steps.length}` : "—",
+                      ],
+                    ].map(([label, value]) => (
+                      <div
+                        key={label}
+                        className="rounded-xl border border-border/60 bg-background/40 p-3"
+                      >
+                        <p className="text-xs text-muted-foreground">{label}</p>
+                        <p className="mt-1 truncate text-sm font-semibold">
+                          {value}
+                        </p>
+                      </div>
+                    ));
+                  })()}
+                </div>
+                <details className="group rounded-lg border border-border/60 bg-background/30">
+                  <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
+                    View Manifest JSON
+                    <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+                  </summary>
+                  <pre className="max-h-[55vh] overflow-auto font-mono text-xs text-muted-foreground">
+                    {JSON.stringify(manifest, null, 2)}
+                  </pre>
+                </details>
+              </div>
             ) : (
               <p className="rounded-xl border border-dashed border-border/60 p-8 text-center text-sm text-muted-foreground">
                 Generate the project, then refresh its backend manifest.
@@ -383,7 +327,7 @@ export function WorkspaceStageCanvas({
           <Card className="space-y-5 border-border/60 bg-card/50 p-5">
             <div>
               <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Roblox Studio bridge</h2>
+                <h2 className="font-semibold">Roblox Studio Delivery</h2>
                 <div className="flex flex-wrap justify-end gap-2">
                   <Badge
                     variant="outline"
@@ -470,18 +414,51 @@ export function WorkspaceStageCanvas({
               </p>
             </Card>
 
-            <Card className="space-y-3 border-sky-500/30 bg-sky-500/5 p-4">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-sky-400" />
-                <p className="text-sm font-medium text-foreground">
-                  Project sync contract
-                </p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Project-scoped snapshot state reported by the backend. This is
-                separate from the live plugin connection and import receipt.
-              </p>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
+            <ol className="space-y-2 text-sm" aria-label="Delivery checklist">
+              {[
+                [
+                  "Plugin connected",
+                  studio?.status === "connected" ||
+                    studio?.status === "syncing",
+                ],
+                [
+                  "Snapshot synced",
+                  typeof studioSync?.lastSyncTimestamp === "number" &&
+                    (studioSync?.pendingChanges ?? 0) === 0,
+                ],
+                [
+                  "Verified in Studio",
+                  studio?.verificationStatus === "verified" &&
+                    !studioVerificationIsStale,
+                ],
+              ].map(([label, ok], index) => (
+                <li
+                  key={String(label)}
+                  className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2"
+                >
+                  <span
+                    className={cn(
+                      "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold",
+                      ok
+                        ? "bg-success/20 text-success"
+                        : "bg-muted text-muted-foreground",
+                    )}
+                  >
+                    {ok ? "✓" : index + 1}
+                  </span>
+                  <span className={ok ? "" : "text-muted-foreground"}>
+                    {label}
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            <details className="group rounded-lg border border-border/60 bg-background/30">
+              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
+                Sync contract details
+                <ChevronDown className="h-3.5 w-3.5 transition-transform group-open:rotate-180" />
+              </summary>
+              <dl className="grid gap-3 p-3 text-sm sm:grid-cols-2">
                 <DataField
                   fieldKey="contractSync"
                   label="Contract sync"
@@ -507,7 +484,7 @@ export function WorkspaceStageCanvas({
                   value={String(studioSync?.conflictCount ?? 0)}
                 />
               </dl>
-            </Card>
+            </details>
 
             <div className="flex flex-wrap gap-2">
               <Button
@@ -521,34 +498,33 @@ export function WorkspaceStageCanvas({
                 disabled={busy === "studio" || !canSyncWorkspaceStudio(studio)}
                 onClick={onSyncStudio}
               >
-                Sync to Studio
+                Sync Latest Build to Roblox Studio
               </Button>
             </div>
           </Card>
         </div>
 
-        <Card className="space-y-4 border-border/60 bg-card/50 p-5">
-          <div>
-            <h2 className="font-semibold">Repair</h2>
-            <p className="text-xs text-muted-foreground">
-              Run artifact-applying repair against the latest generation
-              execution, redeliver the result to Studio, or roll back to a prior
-              execution.
-            </p>
+        <details className="group rounded-xl border border-border/60 bg-card/50 p-5">
+          <summary className="flex cursor-pointer list-none items-center justify-between gap-2 font-semibold">
+            Auto-Repair &amp; Rollback
+            <ChevronDown className="h-4 w-4 transition-transform group-open:rotate-180" />
+          </summary>
+          <div className="mt-4 space-y-4">
+            <div>
+              <h2 className="sr-only">Repair</h2>
+              <p className="text-xs text-muted-foreground">
+                Run artifact-applying repair against the latest generation
+                execution, redeliver the result to Studio, or roll back to a
+                prior execution.
+              </p>
+            </div>
+            <WorkspaceRepairPanel
+              project={project}
+              latestExecutionId={workspace?.latestExecution?.id}
+              studio={studio}
+            />
           </div>
-          <WorkspaceRepairPanel
-            project={project}
-            latestExecutionId={workspace?.latestExecution?.id}
-            studio={studio}
-          />
-        </Card>
-
-        <ToolSection
-          title="Version checkpoints"
-          description="Persist and inspect named backend snapshots before Studio delivery or release promotion."
-        >
-          <WorkspaceModules project={project} stage="integrate" />
-        </ToolSection>
+        </details>
       </StageSection>
     );
   }
@@ -653,13 +629,6 @@ export function WorkspaceStageCanvas({
           </div>
         </Card>
       </div>
-
-      <ToolSection
-        title="Operations and diagnostics"
-        description="Inspect system health, analytics, workers, queues, registry versions and execution traces."
-      >
-        <WorkspaceModules project={project} stage="operate" />
-      </ToolSection>
     </StageSection>
   );
 }
@@ -762,26 +731,6 @@ function StageSection({
       </div>
       {children}
     </section>
-  );
-}
-
-function ToolSection({
-  title,
-  description,
-  children,
-}: {
-  title: string;
-  description: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <div className="space-y-3">
-      <div>
-        <h3 className="font-semibold">{title}</h3>
-        <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-      </div>
-      {children}
-    </div>
   );
 }
 

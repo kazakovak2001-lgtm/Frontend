@@ -1,0 +1,137 @@
+{
+  "schemaVersion": 1,
+  "status": "failed",
+  "generatedAt": "2026-12-05T00:50:25.638Z",
+  "commitSha": null,
+  "configPath": "config/bundle-budget.json",
+  "assetsRoot": ".output/public/assets",
+  "budgets": {
+    "maxClientAssetBytes": 1150000,
+    "maxClientJsBytes": 835000,
+    "maxClientJsGzipBytes": 270000,
+    "maxClientJsChunkBytes": 475000,
+    "maxClientJsChunkGzipBytes": 145000,
+    "maxClientCssBytes": 105000
+  },
+  "baseline": {
+    "sourceCommit": "1caf85ba73eb3c4ff927316dbaab4bb3274cd9e1",
+    "measuredAt": "2026-07-28",
+    "clientAssetBytes": 1083876,
+    "clientJsBytes": 763073,
+    "clientJsGzipBytes": 243950,
+    "largestClientJsChunkBytes": 433443,
+    "largestClientJsChunkGzipBytes": 134193,
+    "clientCssBytes": 96916
+  },
+  "metrics": {
+    "clientAssetBytes": 1203865,
+    "clientJsBytes": 902339,
+    "clientJsGzipBytes": 299348,
+    "largestClientJsChunkBytes": 272774,
+    "largestClientJsChunkGzipBytes": 85098,
+    "clientCssBytes": 77639,
+    "clientAssetCount": 81,
+    "clientJsChunkCount": 78,
+    "clientCssAssetCount": 1
+  },
+  "lazyChunks": [
+    {
+      "name": "terminal",
+      "match": "TerminalPanel-",
+      "jsBytes": 349182,
+      "jsGzipBytes": 88340,
+      "cssBytes": 4137,
+      "files": [
+        ".output/public/assets/TerminalPanel-BDzFvuGG.js",
+        ".output/public/assets/TerminalPanel-BzER-4vu.css"
+      ],
+      "budgets": {
+        "jsBytes": 360000,
+        "jsGzipBytes": 92000,
+        "cssBytes": 6000
+      }
+    }
+  ],
+  "largestClientJsChunks": [
+    {
+      "path": ".output/public/assets/index-CJ8EielN.js",
+      "extension": ".js",
+      "bytes": 272774,
+      "gzipBytes": 85098
+    },
+    {
+      "path": ".output/public/assets/AppLayout-Cfcke_Z2.js",
+      "extension": ".js",
+      "bytes": 86072,
+      "gzipBytes": 28253
+    },
+    {
+      "path": ".output/public/assets/projects._projectId-DGAnRteD.js",
+      "extension": ".js",
+      "bytes": 80643,
+      "gzipBytes": 25874
+    },
+    {
+      "path": ".output/public/assets/backendApi-CICFaCwV.js",
+      "extension": ".js",
+      "bytes": 65521,
+      "gzipBytes": 18319
+    },
+    {
+      "path": ".output/public/assets/link-BiYLT3Z-.js",
+      "extension": ".js",
+      "bytes": 63541,
+      "gzipBytes": 22533
+    },
+    {
+      "path": ".output/public/assets/WorkspaceStageCanvas-CGZaXBMP.js",
+      "extension": ".js",
+      "bytes": 41615,
+      "gzipBytes": 10753
+    },
+    {
+      "path": ".output/public/assets/utils-BqvNqFpH.js",
+      "extension": ".js",
+      "bytes": 36941,
+      "gzipBytes": 12270
+    },
+    {
+      "path": ".output/public/assets/settings-DiE9RKsS.js",
+      "extension": ".js",
+      "bytes": 24382,
+      "gzipBytes": 7092
+    },
+    {
+      "path": ".output/public/assets/select-axc57xqU.js",
+      "extension": ".js",
+      "bytes": 22353,
+      "gzipBytes": 7490
+    },
+    {
+      "path": ".output/public/assets/WorkspaceModules-DT6GTYsf.js",
+      "extension": ".js",
+      "bytes": 21594,
+      "gzipBytes": 6345
+    }
+  ],
+  "violations": [
+    {
+      "metric": "clientAssetBytes",
+      "actual": 1203865,
+      "budget": 1150000,
+      "overBy": 53865
+    },
+    {
+      "metric": "clientJsBytes",
+      "actual": 902339,
+      "budget": 835000,
+      "overBy": 67339
+    },
+    {
+      "metric": "clientJsGzipBytes",
+      "actual": 299348,
+      "budget": 270000,
+      "overBy": 29348
+    }
+  ]
+}

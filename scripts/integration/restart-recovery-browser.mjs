@@ -137,7 +137,7 @@ try {
   });
   await page.getByLabel("Project name").fill(projectName);
   await page
-    .getByLabel("Description")
+    .getByLabel("What would you like to build?")
     .fill(
       "A deterministic integration fixture used to verify PostgreSQL-backed backend restart recovery.",
     );

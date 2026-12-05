@@ -3,7 +3,9 @@ import assert from "node:assert/strict";
 import {
   WORKSPACE_MODULE_KEYS,
   WORKSPACE_MODULE_STAGES,
+  buildStageStatuses,
   buildWorkspaceBlockers,
+  formatReadinessTabLabel,
   describeRealtimeSnapshot,
   describeWorkspaceRun,
   getWorkspaceModuleKeys,
@@ -61,13 +63,13 @@ test("next action follows the durable workflow gates", () => {
   assert.equal(
     getWorkspaceNextAction(context({ hasCompletedExecution: false }), "define")
       .stage,
-    "generate",
+    "build",
   );
   assert.equal(getWorkspaceNextAction(context(), "define").stage, "validate");
   assert.equal(
     getWorkspaceNextAction(context({ studioConnected: false }), "validate")
       .stage,
-    "integrate",
+    "export",
   );
   assert.deepEqual(
     getWorkspaceNextAction(
@@ -78,7 +80,7 @@ test("next action follows the durable workflow gates", () => {
       "validate",
     ),
     {
-      stage: "integrate",
+      stage: "export",
       title: "Complete Studio verification",
       description:
         "Sync the generated package and wait for exact artifact receipts.",
@@ -272,5 +274,51 @@ test("realtime snapshot description shows a terminal status without a stale/irre
   assert.equal(
     describeRealtimeSnapshot({ status: "failed", progress: 30 }),
     "failed",
+  );
+});
+
+test("readiness tab label shows the blocker count only when there are blockers", () => {
+  assert.equal(formatReadinessTabLabel(0), "Readiness & Blockers");
+  assert.equal(formatReadinessTabLabel(1), "Readiness & Blockers (1)");
+  assert.equal(formatReadinessTabLabel(3), "Readiness & Blockers (3)");
+});
+
+test("stepper never shows validation as finished and marks startable stages as available", () => {
+  const base = {
+    activeStage: "define" as const,
+    isGenerating: false,
+    hasHistory: false,
+  };
+  const ready = buildStageStatuses({
+    ...base,
+    readiness: {
+      hasBlueprint: true,
+      hasExecution: true,
+      hasCompletedExecution: true,
+      canValidate: true,
+      studioConnected: false,
+    },
+  });
+  assert.equal(ready.define, "active");
+  assert.equal(ready.build, "ready");
+  assert.equal(ready.validate, "available");
+  assert.equal(ready.export, "available");
+  assert.equal(ready.operate, "idle");
+
+  const fresh = buildStageStatuses({
+    ...base,
+    readiness: {
+      hasBlueprint: false,
+      hasExecution: false,
+      hasCompletedExecution: false,
+      canValidate: false,
+      studioConnected: false,
+    },
+  });
+  assert.equal(fresh.build, "blocked");
+  assert.equal(fresh.validate, "blocked");
+  assert.equal(
+    buildStageStatuses({ ...base, hasHistory: true }).operate,
+    "available",
   );
 });

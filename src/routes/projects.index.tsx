@@ -1,19 +1,12 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useMemo, useState } from "react";
-import { PlusCircle, Search, FolderPlus } from "lucide-react";
+import { PlusCircle, Search, FolderPlus, LayoutGrid, List } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { EmptyState } from "@/components/EmptyState";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import {
   AlertDialog,
   AlertDialogAction,
@@ -36,7 +29,7 @@ export const Route = createFileRoute("/projects/")({
 });
 
 const STATUS_FILTERS: { value: string; label: string }[] = [
-  { value: "all", label: "All statuses" },
+  { value: "all", label: "All" },
   { value: "draft", label: "Draft" },
   { value: "generating", label: "Generating" },
   { value: "ready", label: "Ready" },
@@ -48,6 +41,7 @@ function ProjectsPage() {
     useProjects();
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("all");
+  const [view, setView] = useState<"grid" | "list">("grid");
   const [pendingDelete, setPendingDelete] = useState<string | null>(null);
   const debounced = useDebounce(query);
 
@@ -89,18 +83,52 @@ function ProjectsPage() {
             className="h-10 rounded-xl border-border/60 bg-card/50 pl-9"
           />
         </div>
-        <Select value={status} onValueChange={setStatus}>
-          <SelectTrigger className="h-10 w-full rounded-xl border-border/60 bg-card/50 sm:w-44">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {STATUS_FILTERS.map((f) => (
-              <SelectItem key={f.value} value={f.value}>
-                {f.label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <div className="flex items-center gap-1 rounded-xl border border-border/60 bg-card/50 p-1">
+          {(["grid", "list"] as const).map((mode) => (
+            <button
+              key={mode}
+              type="button"
+              aria-label={`${mode} view`}
+              aria-pressed={view === mode}
+              onClick={() => setView(mode)}
+              className={`rounded-lg p-2 transition-colors ${
+                view === mode
+                  ? "bg-primary/15 text-primary"
+                  : "text-muted-foreground hover:text-foreground"
+              }`}
+            >
+              {mode === "grid" ? (
+                <LayoutGrid className="h-4 w-4" />
+              ) : (
+                <List className="h-4 w-4" />
+              )}
+            </button>
+          ))}
+        </div>
+      </div>
+
+      <div className="mb-6 flex flex-wrap gap-2">
+        {STATUS_FILTERS.map((f) => {
+          const count =
+            f.value === "all"
+              ? projects.length
+              : projects.filter((p) => p.status === f.value).length;
+          return (
+            <button
+              key={f.value}
+              type="button"
+              aria-pressed={status === f.value}
+              onClick={() => setStatus(f.value)}
+              className={`rounded-full border px-3.5 py-1 text-xs font-medium transition-colors ${
+                status === f.value
+                  ? "border-primary bg-primary/15 text-primary"
+                  : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground"
+              }`}
+            >
+              {f.label} <span className="opacity-60">{count}</span>
+            </button>
+          );
+        })}
       </div>
 
       {isLoading ? (
@@ -130,7 +158,13 @@ function ProjectsPage() {
           }
         />
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
+        <div
+          className={
+            view === "grid"
+              ? "grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4"
+              : "grid gap-3 grid-cols-1"
+          }
+        >
           {filtered.map((p) => (
             <ProjectCard
               key={p.id}

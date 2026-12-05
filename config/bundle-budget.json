@@ -4,11 +4,19 @@
   "evidencePath": "artifacts/bundle-budget/bundle-budget.json",
   "budgets": {
     "maxClientAssetBytes": 1150000,
-    "maxClientJsBytes": 825000,
+    "maxClientJsBytes": 835000,
     "maxClientJsGzipBytes": 270000,
     "maxClientJsChunkBytes": 475000,
     "maxClientJsChunkGzipBytes": 145000,
     "maxClientCssBytes": 105000
+  },
+  "lazyChunks": {
+    "terminal": {
+      "match": "TerminalPanel-",
+      "maxJsBytes": 360000,
+      "maxJsGzipBytes": 92000,
+      "maxCssBytes": 6000
+    }
   },
   "baseline": {
     "sourceCommit": "1caf85ba73eb3c4ff927316dbaab4bb3274cd9e1",

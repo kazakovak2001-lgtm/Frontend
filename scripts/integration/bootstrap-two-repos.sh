@@ -16,6 +16,7 @@ done
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 frontend_root="$(cd "$script_dir/../.." && pwd)"
 manifest_backend_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.stdout.write(pair.backend.candidateSha)" "$frontend_root/config/integration/paired-release.json")"
+manifest_frontend_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.stdout.write(pair.frontend.runtimeSha)" "$frontend_root/config/integration/paired-release.json")"
 backend_sha="${INTEGRATION_BACKEND_SHA:-$manifest_backend_sha}"
 
 if [[ -e "$workspace" ]] && [[ -n "$(find "$workspace" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]]; then
@@ -58,7 +59,9 @@ npm --prefix "$workspace/RobloxAIStudio2" ci
   printf 'export INTEGRATION_BACKEND_SHA=%q\n' "$actual_backend_sha"
 } >"$workspace/integration.env"
 
-INTEGRATION_FRONTEND_SHA="$frontend_sha" \
+# The verifier compares caller expectations with the manifest pins, never with
+# HEAD (HEAD may be a later commit that contains the pin as an ancestor).
+INTEGRATION_FRONTEND_SHA="$manifest_frontend_sha" \
 INTEGRATION_BACKEND_SHA="$actual_backend_sha" \
 INTEGRATION_BACKEND_DIR="$workspace/RobloxAIStudio2" \
   node "$workspace/Frontend/scripts/integration/verify-paired-repositories.mjs"

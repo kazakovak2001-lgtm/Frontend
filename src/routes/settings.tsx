@@ -1,6 +1,20 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User2, Bell, KeyRound, CreditCard, Palette, Lock } from "lucide-react";
+import {
+  User2,
+  Bell,
+  CreditCard,
+  Palette,
+  Shield,
+  Trash2,
+  Users,
+  CheckCircle,
+  Key,
+  Copy,
+  RefreshCw,
+  AlertCircle,
+} from "lucide-react";
+import { TeamSettings } from "@/components/settings/TeamSettings";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -11,16 +25,121 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { initials } from "@/utils/format";
 import { toast } from "sonner";
 import { backendApi } from "@/services/backendApi";
+import { type SubscriptionStatus, type ApiKey } from "@/types";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings — Roblox AI Studio" }] }),
   component: SettingsPage,
 });
+
+function SettingRow({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{desc}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function PlanCard({
+  plan,
+  priceId,
+  isCurrent,
+  onSelect,
+}: {
+  plan: "Free" | "Pro" | "Studio";
+  priceId: string;
+  isCurrent: boolean;
+  onSelect: () => void;
+}) {
+  const planFeatures: Record<typeof plan, { limit: number; features: string[] }> = {
+    Free: {
+      limit: 0,
+      features: ["basic_generation", "playtest"],
+    },
+    Pro: {
+      limit: 5,
+      features: ["basic_generation", "playtest", "repair", "knowledge", "studio_sync", "multi_agent", "domain_intelligence", "priority_queue"],
+    },
+    Studio: {
+      limit: -1,
+      features: ["all"],
+    },
+  };
+
+  const features = planFeatures[plan];
+
+  return (
+    <div
+      className={cn(
+        "border rounded-lg p-4 transition-all",
+        isCurrent
+          ? "border-primary bg-primary/5"
+          : "border-border/60 hover:shadow-md",
+      )}
+    >
+      <div className="flex items-start justify-between">
+        <div className="space-y-2">
+          <h3 className="font-semibold flex items-center gap-2">
+            {plan} {isCurrent && <CheckCircle className="h-4 w-4 text-primary" />}
+          </h3>
+          {isCurrent ? (
+            <p className="text-sm text-muted-foreground">
+              Your current plan
+            </p>
+          ) : (
+            <p className="text-sm text-muted-foreground">
+              {features.limit === -1 ? "Unlimited" : `Up to ${features.limit}`} custom agents
+            </p>
+          )}
+        </div>
+        {!isCurrent && (
+          <Button
+            size="sm"
+            onClick={onSelect}
+            variant={isCurrent ? "default" : "outline"}
+          >
+            Upgrade
+          </Button>
+        )}
+      </div>
+    </div>
+  );
+}
 
 function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -33,6 +152,20 @@ function SettingsPage() {
   });
   const [darkMode, setDarkMode] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteConfirmCode, setDeleteConfirmCode] = useState("");
+  const [deleting, setDeleting] = useState(false);
+  const [billingLoading, setBillingLoading] = useState(false);
+  const [subscriptionStatus, setSubscriptionStatus] = useState<SubscriptionStatus | null>(null);
+  const [billingError, setBillingError] = useState<string | null>(null);
+
+  // API Keys state
+  const [apiKeys, setApiKeys] = useState<ApiKey[]>([]);
+  const [loadingApiKeys, setLoadingApiKeys] = useState(false);
+  const [generatingKey, setGeneratingKey] = useState(false);
+  const [newKeyInfo, setNewKeyInfo] = useState<{ id: string; key: string } | null>(null);
+  const [showNewKeyDialog, setShowNewKeyDialog] = useState(false);
+  const [deletingKeyId, setDeletingKeyId] = useState<string | null>(null);
 
   useEffect(() => {
     if (!user) return;
@@ -52,6 +185,37 @@ function SettingsPage() {
   useEffect(() => {
     document.documentElement.classList.toggle("dark", darkMode);
   }, [darkMode]);
+
+  useEffect(() => {
+    // Load subscription status
+    setBillingLoading(true);
+    backendApi.billing
+      .getSubscriptionStatus()
+      .then((status) => {
+        setSubscriptionStatus(status);
+        setBillingError(null);
+      })
+      .catch((error) => {
+        // No subscription or billing not configured
+        setSubscriptionStatus(null);
+        setBillingError(null);
+      })
+      .finally(() => setBillingLoading(false));
+  }, []);
+
+  // Load API keys
+  useEffect(() => {
+    if (!user) return;
+    setLoadingApiKeys(true);
+    backendApi.apiKeys
+      .list()
+      .then(setApiKeys)
+      .catch((error) => {
+        console.warn("[settings] api keys load failed", error);
+        setApiKeys([]);
+      })
+      .finally(() => setLoadingApiKeys(false));
+  }, [user]);
 
   const saveProfile = async () => {
     if (!user) return;
@@ -87,40 +251,84 @@ function SettingsPage() {
     }
   };
 
+  const handleUpgrade = async (planId: "pro" | "studio") => {
+    try {
+      const session = await backendApi.billing.createCheckoutSession(planId);
+      window.location.href = session.url;
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to start upgrade"
+      );
+    }
+  };
+
+  const handleManageBilling = async () => {
+    try {
+      const session = await backendApi.billing.createPortalSession();
+      window.location.href = session.url;
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to open billing portal"
+      );
+    }
+  };
+
+  const handleGenerateKey = async () => {
+    if (!user) return;
+    setGeneratingKey(true);
+    setNewKeyInfo(null);
+    try {
+      const keyInfo = await backendApi.apiKeys.create({});
+      setNewKeyInfo(keyInfo);
+      toast.success("API key generated successfully", {
+        description: "Store this key securely - it won't be shown again.",
+      });
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to generate API key"
+      );
+    } finally {
+      setGeneratingKey(false);
+    }
+  };
+
+  const handleCopyKey = (key: string) => {
+    navigator.clipboard.writeText(key);
+    toast.success("Key copied to clipboard");
+  };
+
+  const handleDeleteKey = async (id: string, label?: string) => {
+    if (!user) return;
+    setDeletingKeyId(id);
+    try {
+      await backendApi.apiKeys.delete(id);
+      setApiKeys((prev) => prev.filter((k) => k.id !== id));
+      toast.success(
+        `API key${label ? ` "${label}"` : ""} revoked successfully`
+      );
+    } catch (error) {
+      toast.error(
+        error instanceof Error ? error.message : "Failed to revoke API key"
+      );
+    } finally {
+      setDeletingKeyId(null);
+    }
+  };
+
+  const currentPlan: "Free" | "Pro" | "Studio" = user?.plan ?? "Free";
+
   return (
     <AppLayout>
       <PageHeader
         title="Settings"
-        description="Manage your account, preferences and integrations."
+        description="Manage your account, preferences and billing."
       />
 
-      <Tabs defaultValue="profile">
-        <TabsList className="mb-6 flex h-auto w-full flex-wrap justify-start gap-1 bg-card/50 p-1">
-          <TabsTrigger value="profile">
-            <User2 className="mr-1.5 h-4 w-4" />
-            Profile
-          </TabsTrigger>
-          <TabsTrigger value="appearance">
-            <Palette className="mr-1.5 h-4 w-4" />
-            Appearance
-          </TabsTrigger>
-          <TabsTrigger value="notifications">
-            <Bell className="mr-1.5 h-4 w-4" />
-            Notifications
-          </TabsTrigger>
-          <TabsTrigger value="api">
-            <KeyRound className="mr-1.5 h-4 w-4" />
-            API Keys
-          </TabsTrigger>
-          <TabsTrigger value="billing">
-            <CreditCard className="mr-1.5 h-4 w-4" />
-            Billing
-          </TabsTrigger>
-        </TabsList>
-
-        {/* Profile */}
-        <TabsContent value="profile">
-          <Card className="max-w-2xl space-y-6 border-border/60 bg-card/50 p-6">
+      <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+        {/* Left Column: Profile + Preferences */}
+        <section className="space-y-6">
+          {/* Profile */}
+          <Card className="space-y-6 border-border/60 bg-card/50 p-6">
             <div className="flex items-center gap-4">
               <Avatar className="h-16 w-16">
                 <AvatarFallback className="bg-gradient-primary text-lg text-primary-foreground">
@@ -133,7 +341,7 @@ function SettingsPage() {
                   variant="outline"
                   className="mt-1 border-primary/40 text-primary"
                 >
-                  {user?.plan ?? "Free"} plan
+                  {currentPlan} plan
                 </Badge>
               </div>
             </div>
@@ -165,29 +373,23 @@ function SettingsPage() {
               Save changes
             </Button>
           </Card>
-        </TabsContent>
 
-        {/* Appearance */}
-        <TabsContent value="appearance">
-          <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
-            <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">Dark mode</p>
-                <p className="text-sm text-muted-foreground">
-                  Roblox AI Studio is optimized for dark mode.
-                </p>
-              </div>
-              <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+          {/* Preferences */}
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-2">
+              <Palette className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold">Preferences</h3>
             </div>
-            <Button disabled={saving} onClick={() => void savePreferences()}>
-              Save appearance
-            </Button>
-          </Card>
-        </TabsContent>
-
-        {/* Notifications */}
-        <TabsContent value="notifications">
-          <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
+            <SettingRow
+              title="Dark mode"
+              desc="Roblox AI Studio is optimized for dark mode."
+            >
+              <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+            </SettingRow>
+            <Separator className="bg-border/60" />
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <Bell className="h-4 w-4" /> Notifications
+            </div>
             {[
               {
                 key: "product",
@@ -206,81 +408,340 @@ function SettingsPage() {
               },
             ].map((row, i, arr) => (
               <div key={row.key}>
-                <div className="flex items-center justify-between">
-                  <div>
-                    <p className="font-medium">{row.label}</p>
-                    <p className="text-sm text-muted-foreground">{row.desc}</p>
-                  </div>
+                <SettingRow title={row.label} desc={row.desc}>
                   <Switch
                     checked={notif[row.key as keyof typeof notif]}
                     onCheckedChange={(v) =>
                       setNotif((p) => ({ ...p, [row.key]: v }))
                     }
                   />
-                </div>
+                </SettingRow>
                 {i < arr.length - 1 && (
                   <Separator className="mt-5 bg-border/60" />
                 )}
               </div>
             ))}
             <Button disabled={saving} onClick={() => void savePreferences()}>
-              Save notifications
+              Save preferences
             </Button>
           </Card>
-        </TabsContent>
 
-        {/* API Keys */}
-        <TabsContent value="api">
-          <Card className="max-w-2xl space-y-4 border-border/60 bg-card/50 p-6">
-            <div className="flex items-center justify-between">
+          {/* Team */}
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-2">
+              <Users className="h-5 w-5 text-primary" />
               <div>
-                <p className="font-medium">API keys</p>
+                <h3 className="font-semibold">Team collaboration</h3>
                 <p className="text-sm text-muted-foreground">
-                  Programmatic access for the upcoming public API.
+                  Invite teammates, manage roles and share projects (Studio
+                  plan).
                 </p>
               </div>
-              <Badge
-                variant="outline"
-                className="border-warning/40 text-warning"
-              >
-                Not configured
-              </Badge>
             </div>
-            <div className="rounded-xl border border-dashed border-border/60 p-4 font-mono text-sm text-muted-foreground">
-              ras_live_••••••••••••••••••••••••
-            </div>
-            <div className="rounded-xl border border-cyan/30 bg-cyan/10 p-3 text-xs text-cyan">
-              The public API is in development. Key generation will be enabled
-              at launch.
-            </div>
+            <TeamSettings />
           </Card>
-        </TabsContent>
 
-        {/* Billing */}
-        <TabsContent value="billing">
-          <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
+          {/* API Keys */}
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
             <div className="flex items-center justify-between">
-              <div>
-                <p className="font-medium">Current plan</p>
-                <p className="text-sm text-muted-foreground">
-                  You are on the {user?.plan ?? "Free"} plan.
-                </p>
+              <div className="flex items-center gap-2">
+                <Key className="h-5 w-5 text-primary" />
+                <h3 className="font-semibold">API Keys</h3>
               </div>
-              <Badge
-                variant="outline"
-                className="border-primary/40 text-primary"
-              >
-                {user?.plan ?? "Free"}
-              </Badge>
+              <Dialog open={showNewKeyDialog} onOpenChange={setShowNewKeyDialog}>
+                <DialogTrigger asChild>
+                  <Button size="sm" disabled={generatingKey}>
+                    {generatingKey ? (
+                      <>
+                        <RefreshCw className="mr-2 h-4 w-4 animate-spin" />
+                        Generating...
+                      </>
+                    ) : (
+                      "Generate new key"
+                    )}
+                  </Button>
+                </DialogTrigger>
+                <DialogContent>
+                  <DialogHeader>
+                    <DialogTitle>Generate API Key</DialogTitle>
+                    <DialogDescription>
+                      Create a new API key for programmatic access. Store this key
+                      securely - you won't be able to see it again.
+                    </DialogDescription>
+                  </DialogHeader>
+                  {newKeyInfo ? (
+                    <div className="space-y-4">
+                      <div className="p-4 bg-muted/50 rounded-lg">
+                        <Label htmlFor="new-key" className="text-xs text-muted-foreground mb-1">
+                          API Key
+                        </Label>
+                        <div className="flex items-center gap-2">
+                          <Input
+                            id="new-key"
+                            value={newKeyInfo.key}
+                            readOnly
+                            className="font-mono text-xs"
+                          />
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleCopyKey(newKeyInfo.key)}
+                          >
+                            <Copy className="h-4 w-4" />
+                          </Button>
+                        </div>
+                        <p className="text-xs text-muted-foreground mt-2">
+                          <strong>Key ID:</strong> {newKeyInfo.id}
+                        </p>
+                      </div>
+                      <div className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/20 p-3 rounded">
+                        <AlertCircle className="inline h-4 w-4 mr-1" />
+                        Save this key now - it won't be shown again.
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="space-y-4">
+                      <p className="text-sm">
+                        API keys provide programmatic access to Roblox AI Studio.
+                        Use them to authenticate API requests instead of sessions.
+                      </p>
+                      <Button
+                        onClick={handleGenerateKey}
+                        className="w-full"
+                      >
+                        Generate API Key
+                      </Button>
+                    </div>
+                  )}
+                </DialogContent>
+              </Dialog>
             </div>
+
             <Separator className="bg-border/60" />
-            <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
-              <Lock className="h-4 w-4" /> Billing provider is not configured in
-              the backend.
+
+            <div>
+              <h4 className="text-sm font-medium text-muted-foreground mb-3">
+                Your API Keys
+              </h4>
+
+              {loadingApiKeys ? (
+                <div className="flex items-center justify-center py-4">
+                  <RefreshCw className="h-4 w-4 animate-spin text-muted-foreground" />
+                  <span className="ml-2 text-sm text-muted-foreground">Loading...</span>
+                </div>
+              ) : apiKeys.length === 0 ? (
+                <div className="text-center py-6">
+                  <Key className="h-8 w-8 mx-auto text-muted-foreground/40 mb-2" />
+                  <p className="text-sm text-muted-foreground">
+                    No API keys created yet
+                  </p>
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Generate a key to start using the API
+                  </p>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  {apiKeys.map((key) => (
+                    <div
+                      key={key.id}
+                      className="p-3 rounded-md border border-border/60 bg-muted/20"
+                    >
+                      <div className="flex items-center justify-between">
+                        <div className="space-y-1">
+                          <p className="text-sm font-medium">
+                            {key.label || "Unnamed key"}
+                            {key.revokedAt && (
+                              <span className="text-red-500 text-xs"> (Revoked)</span>
+                            )}
+                          </p>
+                          <p className="text-xs text-muted-foreground font-mono">
+                            {key.id}
+                          </p>
+                        </div>
+                        {key.revokedAt ? null : (
+                          <Button
+                            variant="ghost"
+                            size="sm"
+                            onClick={() => handleDeleteKey(key.id, key.label)}
+                            disabled={deletingKeyId === key.id}
+                          >
+                            {deletingKeyId === key.id ? (
+                              <RefreshCw className="h-4 w-4 animate-spin" />
+                            ) : (
+                              <Trash2 className="h-4 w-4" />
+                            )}
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </div>
           </Card>
-        </TabsContent>
-      </Tabs>
+        </section>
+
+        {/* Right Column: Billing */}
+        <section className="space-y-6">
+          {/* Current Plan */}
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold">Billing</h3>
+            </div>
+
+            <div className="space-y-4">
+              <div>
+                <h4 className="text-sm font-medium text-muted-foreground mb-2">
+                  Current plan: {currentPlan}
+                </h4>
+                <Badge
+                  variant="outline"
+                  className="border-primary/40 text-primary"
+                >
+                  {currentPlan}
+                </Badge>
+              </div>
+
+              {subscriptionStatus && subscriptionStatus.status === "active" && (
+                <>
+                  <Separator className="bg-border/60" />
+                  <div className="text-sm text-muted-foreground">
+                    <p>Status: <CheckCircle className="inline h-4 w-4 text-green-500 mr-1" /> Active</p>
+                    <p>
+                      Renews on{' '}
+                      {new Date(subscriptionStatus.currentPeriodEnd).toLocaleDateString()}
+                    </p>
+                    <Button
+                      variant="link"
+                      size="sm"
+                      onClick={handleManageBilling}
+                      className="p-0"
+                    >
+                      Manage billing →
+                    </Button>
+                  </div>
+                </>
+              )}
+
+              {currentPlan === "Free" && (
+                <>
+                  <Separator className="bg-border/60" />
+                  <div>
+                    <h4 className="text-sm font-medium mb-3">
+                      Available upgrades
+                    </h4>
+                    <div className="space-y-3">
+                      <PlanCard
+                        plan="Pro"
+                        priceId="price_pro"
+                        isCurrent={false}
+                        onSelect={() => handleUpgrade("pro")}
+                      />
+                      <PlanCard
+                        plan="Studio"
+                        priceId="price_studio"
+                        isCurrent={false}
+                        onSelect={() => handleUpgrade("studio")}
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {currentPlan !== "Free" && (
+                <>
+                  <Separator className="bg-border/60" />
+                  <Button
+                    variant="outline"
+                    onClick={handleManageBilling}
+                    disabled={billingLoading}
+                  >
+                    {billingLoading ? "Loading..." : "Manage subscription"}
+                  </Button>
+                </>
+              )}
+            </div>
+          </Card>
+
+          {/* Danger Zone */}
+          <Card className="space-y-4 border-destructive/30 bg-destructive/5 p-6">
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-destructive" />
+              <h3 className="font-semibold text-destructive">Danger Zone</h3>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Irreversible actions. Proceed with caution.
+            </p>
+            <Button
+              variant="destructive"
+              className="border-destructive/40 hover:bg-destructive/10"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> Delete account
+            </Button>
+          </Card>
+        </section>
+      </div>
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action is irreversible. All your projects, data, and API keys
+              will be permanently deleted. To confirm, type "DELETE-MY-ACCOUNT"
+              below.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="delete-confirm" className="text-sm">
+                Confirmation code
+              </Label>
+              <Input
+                id="delete-confirm"
+                type="text"
+                value={deleteConfirmCode}
+                onChange={(e) => setDeleteConfirmCode(e.target.value)}
+                placeholder="Type DELETE-MY-ACCOUNT"
+                disabled={deleting}
+              />
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!user) return;
+                if (deleteConfirmCode !== "DELETE-MY-ACCOUNT") {
+                  toast.error("Please type DELETE-MY-ACCOUNT to confirm");
+                  return;
+                }
+                setDeleting(true);
+                try {
+                  await backendApi.users.delete(user.id, deleteConfirmCode);
+                  toast.success("Account deleted successfully");
+                  // Logout and redirect
+                  window.location.href = "/login";
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : "Account deletion failed"
+                  );
+                } finally {
+                  setDeleting(false);
+                  setConfirmDelete(false);
+                  setDeleteConfirmCode("");
+                }
+              }}
+              disabled={deleting || deleteConfirmCode !== "DELETE-MY-ACCOUNT"}
+            >
+              {deleting ? "Deleting..." : "Delete account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 }
