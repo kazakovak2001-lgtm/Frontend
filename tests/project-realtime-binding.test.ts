@@ -83,6 +83,7 @@ test("becomes room-ready only after project:joined and rejoins after reconnect",
 
   socket.triggerAny("project:joined", { projectId: "project-42" });
   assert.deepEqual(connectionStates, [true, false, true]);
+  // Events are normalized by the binding: pipeline.* -> generation.*
   assert.deepEqual(events, [
     {
       event: "project:joined",
@@ -93,7 +94,7 @@ test("becomes room-ready only after project:joined and rejoins after reconnect",
       payload: { projectId: "project-42" },
     },
     {
-      event: "pipeline.started",
+      event: "generation.started",
       payload: { projectId: "project-42" },
     },
     {
@@ -108,12 +109,14 @@ test("becomes room-ready only after project:joined and rejoins after reconnect",
     projectId: "project-42",
   });
 
+  // After cleanup the binding is unregistered; further events do not reach onAny
   socket.trigger("connect");
   socket.triggerAny("pipeline.completed", { projectId: "project-42" });
   assert.equal(
     socket.emissions.filter(({ event }) => event === "project:join").length,
     2,
   );
+  // No new events in the onAny handler after cleanup
   assert.equal(events.length, 4);
 });
 

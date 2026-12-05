@@ -2,13 +2,18 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
-import { Bot, type LucideIcon } from "lucide-react";
+import { Bot } from "lucide-react";
 import type { Agent } from "@/types";
+import { getAgentRoleIcon, AGENT_ICONS, normalizeRole } from "@/constants/agentIcons";
 
-const AGENT_ICONS: Readonly<Record<string, LucideIcon>> = { Bot };
-
-export function AgentCard({ agent }: { agent: Agent }) {
-  const Icon = AGENT_ICONS[agent.icon] ?? Bot;
+export function AgentCard({ agent }: { agent: Agent & { errors?: string[] } }) {
+  // Use robust role-based icon mapping with fallback to Bot
+  // First normalize the role, then get the icon
+  const normalizedRole = normalizeRole(agent.role);
+  const Icon =
+    getAgentRoleIcon(normalizedRole) ??
+    AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] ??
+    Bot;
   const hasProgress = typeof agent.progress === "number";
 
   return (
@@ -29,20 +34,22 @@ export function AgentCard({ agent }: { agent: Agent }) {
       <h3 className="mt-4 font-semibold">{agent.name}</h3>
       <p className="text-xs font-medium text-primary">{agent.role}</p>
       <p className="mt-2 text-sm text-muted-foreground">{agent.description}</p>
-      <div className="mt-4">
-        <div className="mb-1 flex justify-between text-xs text-muted-foreground">
-          <span>Progress</span>
-          <span>{hasProgress ? `${agent.progress}%` : "Not reported"}</span>
-        </div>
-        {hasProgress ? (
+      {agent.errors?.length ? (
+        <ul className="mt-2 space-y-1 break-words text-sm text-destructive">
+          {[...new Set(agent.errors)].map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      ) : null}
+      {hasProgress && (
+        <div className="mt-4">
+          <div className="mb-1 flex justify-between text-xs text-muted-foreground">
+            <span>Progress</span>
+            <span>{agent.progress}%</span>
+          </div>
           <Progress value={agent.progress} className="h-1.5" />
-        ) : (
-          <div
-            className="h-1.5 rounded-full border border-dashed border-border/60"
-            aria-hidden="true"
-          />
-        )}
-      </div>
+        </div>
+      )}
     </Card>
   );
 }

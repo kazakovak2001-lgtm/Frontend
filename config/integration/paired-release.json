@@ -11,7 +11,7 @@
     "releaseBranch": "release/cutover-1e-candidate",
     "runtimeSha": "27c66fdb2f128db86090d8c677e62132a203cc8d",
     "candidateBranch": "release/cutover-1e-candidate",
-    "candidateSha": "27c66fdb2f128db86090d8c677e62132a203cc8d"
+    "candidateSha": "f7b3c8f27eeac37b31fcdf284f5392db7b2453e4"
   },
   "contract": {
     "backendPaths": [

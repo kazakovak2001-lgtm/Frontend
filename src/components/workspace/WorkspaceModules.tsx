@@ -45,6 +45,17 @@ import { AutonomousSessionPanel } from "@/components/workspace/AutonomousSession
 
 export type { WorkspaceModuleStage } from "@/components/workspace/workspaceLogic";
 
+// UI stage type and mapping function
+import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
+
+// Map UI stage names to workspace module stages for backend compatibility
+// Since STAGE_MODULES now uses UI stage names, we just pass through
+function mapUIStageToModuleStage(
+  stage?: WorkspaceStage,
+): WorkspaceStage | undefined {
+  return stage;
+}
+
 type ModuleState = {
   loading: boolean;
   data?: unknown;
@@ -73,14 +84,18 @@ const EMPTY_STATE: Record<ModuleKey, ModuleState> = Object.fromEntries(
 export function WorkspaceModules({
   project,
   stage,
+  compact = false,
 }: {
   project: Project;
-  stage?: WorkspaceModuleStage;
+  stage?: WorkspaceStage;
+  /** One column regardless of viewport, for narrow containers such as the side panel. */
+  compact?: boolean;
 }) {
   const [states, setStates] = useState(EMPTY_STATE);
+  const moduleStage = mapUIStageToModuleStage(stage);
   const visibleModules = useMemo(
-    () => new Set(getWorkspaceModuleKeys(stage)),
-    [stage],
+    () => new Set(getWorkspaceModuleKeys(moduleStage)),
+    [moduleStage],
   );
   const scope = useRef(
     createWorkspaceModuleScope(WORKSPACE_MODULE_KEYS, project.id),
@@ -637,7 +652,7 @@ export function WorkspaceModules({
   ];
 
   return (
-    <div className="grid gap-4 lg:grid-cols-2">
+    <div className={compact ? "grid gap-4" : "grid gap-4 lg:grid-cols-2"}>
       {tools
         .filter((tool) => visibleModules.has(tool.key))
         .map((tool) => (
