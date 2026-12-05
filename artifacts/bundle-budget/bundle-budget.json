@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "status": "passed",
-  "generatedAt": "2026-12-04T08:53:58.834Z",
+  "status": "failed",
+  "generatedAt": "2026-12-05T00:50:25.638Z",
   "commitSha": null,
   "configPath": "config/bundle-budget.json",
   "assetsRoot": ".output/public/assets",
@@ -24,25 +24,25 @@
     "clientCssBytes": 96916
   },
   "metrics": {
-    "clientAssetBytes": 1114549,
-    "clientJsBytes": 815409,
-    "clientJsGzipBytes": 263951,
-    "largestClientJsChunkBytes": 244985,
-    "largestClientJsChunkGzipBytes": 76947,
-    "clientCssBytes": 75253,
-    "clientAssetCount": 45,
-    "clientJsChunkCount": 42,
+    "clientAssetBytes": 1203865,
+    "clientJsBytes": 902339,
+    "clientJsGzipBytes": 299348,
+    "largestClientJsChunkBytes": 272774,
+    "largestClientJsChunkGzipBytes": 85098,
+    "clientCssBytes": 77639,
+    "clientAssetCount": 81,
+    "clientJsChunkCount": 78,
     "clientCssAssetCount": 1
   },
   "lazyChunks": [
     {
       "name": "terminal",
       "match": "TerminalPanel-",
-      "jsBytes": 348351,
-      "jsGzipBytes": 88000,
+      "jsBytes": 349182,
+      "jsGzipBytes": 88340,
       "cssBytes": 4137,
       "files": [
-        ".output/public/assets/TerminalPanel-BVLfCfgf.js",
+        ".output/public/assets/TerminalPanel-BDzFvuGG.js",
         ".output/public/assets/TerminalPanel-BzER-4vu.css"
       ],
       "budgets": {
@@ -54,65 +54,84 @@
   ],
   "largestClientJsChunks": [
     {
-      "path": ".output/public/assets/index-BKzSV4pu.js",
+      "path": ".output/public/assets/index-CJ8EielN.js",
       "extension": ".js",
-      "bytes": 244985,
-      "gzipBytes": 76947
+      "bytes": 272774,
+      "gzipBytes": 85098
     },
     {
-      "path": ".output/public/assets/projects._projectId-Bypk7MyU.js",
+      "path": ".output/public/assets/AppLayout-Cfcke_Z2.js",
       "extension": ".js",
-      "bytes": 183295,
-      "gzipBytes": 52014
+      "bytes": 86072,
+      "gzipBytes": 28253
     },
     {
-      "path": ".output/public/assets/card-KHkU475P.js",
+      "path": ".output/public/assets/projects._projectId-DGAnRteD.js",
       "extension": ".js",
-      "bytes": 85901,
-      "gzipBytes": 28048
+      "bytes": 80643,
+      "gzipBytes": 25874
     },
     {
-      "path": ".output/public/assets/constants-DV7943q4.js",
+      "path": ".output/public/assets/backendApi-CICFaCwV.js",
       "extension": ".js",
-      "bytes": 69513,
-      "gzipBytes": 24981
+      "bytes": 65521,
+      "gzipBytes": 18319
     },
     {
-      "path": ".output/public/assets/backendApi-C_yYoqB_.js",
+      "path": ".output/public/assets/link-BiYLT3Z-.js",
       "extension": ".js",
-      "bytes": 64354,
-      "gzipBytes": 18498
+      "bytes": 63541,
+      "gzipBytes": 22533
     },
     {
-      "path": ".output/public/assets/utils-Ctb8F-Q5.js",
+      "path": ".output/public/assets/WorkspaceStageCanvas-CGZaXBMP.js",
       "extension": ".js",
-      "bytes": 40437,
-      "gzipBytes": 13293
+      "bytes": 41615,
+      "gzipBytes": 10753
     },
     {
-      "path": ".output/public/assets/routes-DyWI7Nl6.js",
+      "path": ".output/public/assets/utils-BqvNqFpH.js",
       "extension": ".js",
-      "bytes": 20130,
-      "gzipBytes": 6589
+      "bytes": 36941,
+      "gzipBytes": 12270
     },
     {
-      "path": ".output/public/assets/settings-Dol-VX3S.js",
+      "path": ".output/public/assets/settings-DiE9RKsS.js",
       "extension": ".js",
-      "bytes": 11546,
-      "gzipBytes": 4099
+      "bytes": 24382,
+      "gzipBytes": 7092
     },
     {
-      "path": ".output/public/assets/alert-dialog-mB4WqGeM.js",
+      "path": ".output/public/assets/select-axc57xqU.js",
       "extension": ".js",
-      "bytes": 8423,
-      "gzipBytes": 2694
+      "bytes": 22353,
+      "gzipBytes": 7490
     },
     {
-      "path": ".output/public/assets/badge-BjScn4fQ.js",
+      "path": ".output/public/assets/WorkspaceModules-DT6GTYsf.js",
       "extension": ".js",
-      "bytes": 8228,
-      "gzipBytes": 3002
+      "bytes": 21594,
+      "gzipBytes": 6345
     }
   ],
-  "violations": []
+  "violations": [
+    {
+      "metric": "clientAssetBytes",
+      "actual": 1203865,
+      "budget": 1150000,
+      "overBy": 53865
+    },
+    {
+      "metric": "clientJsBytes",
+      "actual": 902339,
+      "budget": 835000,
+      "overBy": 67339
+    },
+    {
+      "metric": "clientJsGzipBytes",
+      "actual": 299348,
+      "budget": 270000,
+      "overBy": 29348
+    }
+  ]
 }
