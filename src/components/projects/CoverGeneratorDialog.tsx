@@ -24,8 +24,6 @@ interface Props {
   onOpenChange?: (open: boolean) => void;
   /** Called when cover is saved with the new cover URL */
   onSave?: (coverUrl: string) => Promise<void>;
-  /** Initial cover URL to display */
-  initialCoverUrl?: string;
 }
 
 interface Variant {
