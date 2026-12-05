@@ -243,3 +243,54 @@ export interface ApiKeyInfo {
   key: string;
   createdAt: string;
 }
+
+// ─── User Plan Types ────────────────────────────────────────────────────────────
+
+export interface UserPlanInfo {
+  plan: "Free" | "Pro" | "Studio";
+  aiTokensLimit: number;
+  aiTokensUsed: number;
+  maxChatMessages: number;
+  maxAgentsInPipeline: number;
+  features: string[];
+  nextResetAt?: string;
+}
+
+// ─── Marketplace Types ───────────────────────────────────────────────────────────
+
+export interface MarketplaceAgent {
+  id: string;
+  name: string;
+  role: string;
+  description: string;
+  icon: string;
+  authorId: string;
+  authorName: string;
+  authorAvatarUrl?: string;
+  tags: string[];
+  rating: number; // 0-5 scale
+  reviewCount: number;
+  downloadCount: number;
+  isPopular: boolean;
+  createdAt: string;
+  updatedAt: string;
+  previewUrl?: string;
+  demoUrl?: string;
+  price?: number; // 0 for free agents
+  capabilities: string[];
+}
+
+export interface MarketplaceFilters {
+  search?: string;
+  role?: string;
+  tags?: string[];
+  sortBy?: "popular" | "rating" | "newest" | "name";
+  limit?: number;
+  offset?: number;
+}
+
+export interface AddToWorkspaceResult {
+  success: boolean;
+  agentId: string;
+  message?: string;
+}

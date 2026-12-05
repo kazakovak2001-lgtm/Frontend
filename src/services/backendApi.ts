@@ -16,6 +16,10 @@ import type {
   PortalSession,
   ApiKey,
   ApiKeyInfo,
+  UserPlanInfo,
+  MarketplaceAgent,
+  MarketplaceFilters,
+  AddToWorkspaceResult,
 } from "@/types";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
@@ -487,10 +491,11 @@ export const backendApi = {
       ),
     async delete(id: string, confirmationCode: string) {
       return request<{ deleted: boolean }>(
-        `/platform/users/${encodeURIComponent(id)}`,
+        `/v1/users/${encodeURIComponent(id)}`,
         json("DELETE", { confirmationCode }),
       );
     },
+    planInfo: () => request<UserPlanInfo>("/api/v1/user/plan"),
   },
 
   projects: {
@@ -1146,6 +1151,34 @@ export const backendApi = {
     },
     async getSubscriptionStatus() {
       return request<SubscriptionStatus>("/api/billing/subscription");
+    },
+  },
+
+  // ─── Marketplace ───────────────────────────────────────────────────────────────
+
+  marketplace: {
+    async listAgents(filters?: MarketplaceFilters) {
+      const params = new URLSearchParams();
+      if (filters?.search) params.set("search", filters.search);
+      if (filters?.role) params.set("role", filters.role);
+      if (filters?.tags?.length) params.set("tags", filters.tags.join(","));
+      if (filters?.sortBy) params.set("sortBy", filters.sortBy);
+      if (filters?.limit) params.set("limit", String(filters.limit));
+      if (filters?.offset) params.set("offset", String(filters.offset));
+
+      const url = `/api/v1/marketplace/agents${params.toString() ? `?${params.toString()}` : ""}`;
+      return request<MarketplaceAgent[]>(url);
+    },
+    async getAgent(id: string) {
+      return request<MarketplaceAgent>(
+        `/api/v1/marketplace/agents/${encodeURIComponent(id)}`,
+      );
+    },
+    async addAgentToWorkspace(agentId: string) {
+      return request<AddToWorkspaceResult>(
+        `/api/v1/marketplace/agents/${encodeURIComponent(agentId)}/add`,
+        { method: "POST" },
+      );
     },
   },
 };

@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";
-import type { ChatMessage, Project } from "@/types";
+import type { ChatMessage, Project, UserPlanInfo } from "@/types";
 import { backendApi } from "@/services/backendApi";
 import { toast } from "sonner";
 import {
@@ -15,6 +15,7 @@ import {
   ChatProposalStrip,
   useCoPilotProposals,
 } from "@/components/workspace/chatProposals";
+import { PlanBadge } from "./PlanBadge";
 
 export function ChatPanel({
   project,
@@ -36,6 +37,8 @@ export function ChatPanel({
   const [loadingHistory, setLoadingHistory] = useState(true);
   const [input, setInput] = useState("");
   const [thinking, setThinking] = useState(false);
+  const [planInfo, setPlanInfo] = useState<UserPlanInfo | null>(null);
+  const [loadingPlanInfo, setLoadingPlanInfo] = useState(true);
   const messagesRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLTextAreaElement>(null);
   const scope = useRef(createChatProjectScope(project.id)).current;
@@ -56,6 +59,27 @@ export function ChatPanel({
 
   useEffect(() => {
     inputRef.current?.focus({ preventScroll: true });
+  }, []);
+
+  // Load plan info
+  useEffect(() => {
+    setLoadingPlanInfo(true);
+    backendApi.users
+      .planInfo()
+      .then((data) => setPlanInfo(data))
+      .catch((error) => {
+        console.warn("[chat] plan info load failed", error);
+        // Set default plan info on failure
+        setPlanInfo({
+          plan: "Free",
+          aiTokensLimit: 50000,
+          aiTokensUsed: 0,
+          maxChatMessages: 10,
+          maxAgentsInPipeline: 3,
+          features: ["basic_chat", "project_context"],
+        });
+      })
+      .finally(() => setLoadingPlanInfo(false));
   }, []);
 
   useEffect(() => {
@@ -190,9 +214,17 @@ export function ChatPanel({
       )}
     >
       <div className="flex items-center justify-between border-b border-border/60 px-4 py-2">
-        <p className="text-xs text-muted-foreground">
-          {loadingHistory ? "Loading conversation…" : "Project conversation"}
-        </p>
+        <div className="flex items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            {loadingHistory ? "Loading conversation…" : "Project conversation"}
+          </p>
+          {!loadingPlanInfo && planInfo && (
+            <>
+              <span className="hidden sm:inline-block h-4 w-px bg-border/40" />
+              <PlanBadge planInfo={planInfo} />
+            </>
+          )}
+        </div>
         <Button
           variant="ghost"
           size="sm"
