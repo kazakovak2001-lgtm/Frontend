@@ -24,7 +24,7 @@ import { AgentCard } from "@/components/agents/AgentCard";
 import { Button } from "@/components/ui/button";
 import { backendApi, type RealtimeAgent } from "@/services/backendApi";
 import { toast } from "sonner";
-import { AGENT_BLUEPRINT } from "@/constants";
+import { AGENT_BLUEPRINT } from "@/constants/agentBlueprint";
 import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/agents")({

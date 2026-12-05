@@ -90,7 +90,7 @@ export type WorkspaceRealtimeSnapshotPatch = Partial<
  * Backend currently emits pipeline.*, frontend legacy code expects generation.*.
  * This mapping ensures realtime snapshot stays accurate during generation.
  */
-function mapGenerationEvent(type: string): string | null {
+export function mapGenerationEvent(type: string): string | null {
   if (type === "pipeline.started") return "generation.started";
   if (type === "pipeline.completed") return "generation.completed";
   if (type === "pipeline.failed") return "generation.failed";

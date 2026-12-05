@@ -1,3 +1,5 @@
+import { mapGenerationEvent } from "../hooks/realtimeAgentEvents.ts";
+
 export type RealtimeAnyHandler = (event: string, payload: unknown) => void;
 
 export interface ProjectRealtimeSocket {
@@ -42,7 +44,10 @@ export function bindProjectRealtimeSocket({
         onDisconnect();
       }
     }
-    onAny(event, payload);
+    // Normalize backend pipeline.* events to the generation.* contract the
+    // frontend realtime snapshot expects. Idempotent: a backend that already
+    // emits generation.* directly (legacy) passes through unchanged.
+    onAny(mapGenerationEvent(event) ?? event, payload);
   };
 
   socket.on("connect", requestProjectJoin);

@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState, lazy } from "react";
 import {
   createFileRoute,
   Link,
@@ -11,29 +11,6 @@ import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoader } from "@/components/PageLoader";
-import { CopilotPanel } from "@/components/chat/CopilotPanel";
-import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
-import { WorkspaceDevDock } from "@/components/workspace/WorkspaceDevDock";
-import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
-import { WorkspaceNavigation } from "@/components/workspace/WorkspaceNavigation";
-import { type DesignDraft } from "@/components/workspace/GameCreationWindows";
-import { WorkspaceSidePanel } from "@/components/workspace/WorkspaceSidePanel";
-import { WorkspaceTopBar } from "@/components/workspace/WorkspaceTopBar";
-import {
-  buildStageStatuses,
-  buildWorkspaceBlockers,
-} from "@/components/workspace/workspaceLogic";
-import {
-  isGameCreationWindow,
-  type GameCreationWindow,
-} from "@/components/workspace/gameCreationWindow";
-import { WorkspaceStageCanvas } from "@/components/workspace/WorkspaceStageCanvas";
-import {
-  WorkspaceWorkflowRail,
-  isWorkspaceStage,
-  type WorkspaceStage,
-  type WorkspaceStageStatus,
-} from "@/components/workspace/WorkspaceWorkflowRail";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import {
   AlertDialog,
@@ -53,6 +30,24 @@ import { backendApi } from "@/services/backendApi";
 import { createLatestRequestGuard } from "@/services/autonomousSession";
 import { toast } from "sonner";
 import type { Project } from "@/types";
+import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
+import type { WorkspaceStageStatus } from "@/components/workspace/WorkspaceWorkflowRail";
+import type { GameCreationWindow } from "@/components/workspace/gameCreationWindow";
+import type { DesignDraft } from "@/components/workspace/GameCreationWindows";
+import { isWorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
+import { isGameCreationWindow } from "@/components/workspace/gameCreationWindow";
+
+// Lazy-load heavy workspace components to reduce initial bundle size
+const WorkspaceTopBar = lazy(() => import("@/components/workspace/WorkspaceTopBar").then((mod) => ({ default: mod.WorkspaceTopBar })));
+const WorkspaceNavigation = lazy(() => import("@/components/workspace/WorkspaceNavigation").then((mod) => ({ default: mod.WorkspaceNavigation })));
+const WorkspaceContextRail = lazy(() => import("@/components/workspace/WorkspaceContextRail").then((mod) => ({ default: mod.WorkspaceContextRail })));
+const WorkspaceDevDock = lazy(() => import("@/components/workspace/WorkspaceDevDock").then((mod) => ({ default: mod.WorkspaceDevDock })));
+const WorkspaceModules = lazy(() => import("@/components/workspace/WorkspaceModules").then((mod) => ({ default: mod.WorkspaceModules })));
+const WorkspaceSidePanel = lazy(() => import("@/components/workspace/WorkspaceSidePanel").then((mod) => ({ default: mod.WorkspaceSidePanel })));
+const WorkspaceStageCanvas = lazy(() => import("@/components/workspace/WorkspaceStageCanvas").then((mod) => ({ default: mod.WorkspaceStageCanvas })));
+const WorkspaceWorkflowRail = lazy(() => import("@/components/workspace/WorkspaceWorkflowRail").then((mod) => ({ default: mod.WorkspaceWorkflowRail })));
+const CopilotPanel = lazy(() => import("@/components/chat/CopilotPanel").then((mod) => ({ default: mod.CopilotPanel })));
+import { buildStageStatuses, buildWorkspaceBlockers } from "@/components/workspace/workspaceLogic";
 
 type WorkspaceSearch = {
   stage?: WorkspaceStage;

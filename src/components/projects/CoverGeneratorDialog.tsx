@@ -22,6 +22,10 @@ interface Props {
   /** External control for open state (for use without DialogTrigger) */
   open?: boolean;
   onOpenChange?: (open: boolean) => void;
+  /** Called when cover is saved with the new cover URL */
+  onSave?: (coverUrl: string) => Promise<void>;
+  /** Initial cover URL to display */
+  initialCoverUrl?: string;
 }
 
 interface Variant {
@@ -174,6 +178,8 @@ export function CoverGeneratorDialog({
   trigger,
   open: controlledOpen,
   onOpenChange: controlledOnOpenChange,
+  onSave,
+  initialCoverUrl,
 }: Props) {
   const { updateProject } = useProjects();
   const [uncontrolledOpen, setUncontrolledOpen] = useState(false);
@@ -195,8 +201,12 @@ export function CoverGeneratorDialog({
     setSaving(true);
     const dataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
     try {
-      await updateProject(project.id, { coverUrl: dataUrl, name });
-      toast.success("Cover saved to project.");
+      if (onSave) {
+        await onSave(dataUrl);
+      } else {
+        await updateProject(project.id, { coverUrl: dataUrl, name });
+        toast.success("Cover saved to project.");
+      }
       setOpen(false);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Cover save failed");
