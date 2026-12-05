@@ -8,6 +8,30 @@ import * as ProjectsContext from "../src/contexts/ProjectsContext";
 import * as AuthContext from "../src/contexts/AuthContext";
 import { Toaster } from "sonner";
 
+// Shared mutable state pro dropdown mock – hoisted, takže je dostupný
+// v factory funkcích vi.mock i v test bodies (prekročí hoisting).
+const { dropdownStore, resetDropdownState } = vi.hoisted(() => {
+  let isOpen = false;
+  const listeners = new Set<() => void>();
+  const store = {
+    subscribe(onChange: () => void) {
+      listeners.add(onChange);
+      return () => { listeners.delete(onChange); };
+    },
+    getSnapshot() {
+      return isOpen;
+    },
+    set open(val: boolean) {
+      isOpen = val;
+      listeners.forEach((l) => l());
+    },
+  };
+  return {
+    dropdownStore: store,
+    resetDropdownState: () => { isOpen = false; },
+  };
+});
+
 // Mock pro backendApi - zabrání reálným API voláním v testech
 vi.mock("../src/services/backendApi", () => ({
   backendApi: {
@@ -77,39 +101,43 @@ vi.mock("@/components/ui/tooltip", () => ({
   ),
 }));
 
-// Factory pro DropdownMenu komponenty
-// Používáme plain module state – mock factory je hoisted nad importy,
-// takže React tam není dostupný. Content se re-renderuje při libovolné
-// state změně nad ním (např. klik na "Generate cover" → coverDialogOpen).
-let _dmOpen = false;
-vi.mock("@/components/ui/dropdown-menu", () => {
+// Mock pro DropdownMenu komponenty – sdílený stav přes vi.hoisted
+vi.mock("../src/components/ui/dropdown-menu", () => {
+  const DropdownMenuContent: React.FC<{ children: React.ReactNode }> = ({ children }) => {
+    // Reactivně sledujeme externí stav přes useSyncExternalStore
+    const isOpen = React.useSyncExternalStore(
+      dropdownStore.subscribe,
+      dropdownStore.getSnapshot
+    );
+
+    return (
+      <div data-state={isOpen ? "open" : "closed"} data-testid="dropdown-menu-content">
+        {children}
+      </div>
+    );
+  };
+
   return {
     DropdownMenu: ({ children }: { children: React.ReactNode }) => (
       <div data-testid="dropdown-menu-root">{children}</div>
     ),
-    DropdownMenuTrigger: ({ children, asChild }: { children: React.ReactNode; asChild?: boolean }) => {
+    DropdownMenuTrigger: ({ children, asChild, onClick }: { children: React.ReactNode; asChild?: boolean; onClick?: (e: React.MouseEvent) => void }) => {
       if (asChild && React.isValidElement(children)) {
         return React.cloneElement(children as React.ReactElement, {
           onClick: (e: React.MouseEvent) => {
             e.preventDefault();
-            _dmOpen = true;
-            if ((children as any).props?.onClick) {
-              (children as any).props.onClick(e);
-            }
+            dropdownStore.open = true;
+            onClick?.(e);
           }
         });
       }
       return (
-        <button type="button" onClick={() => { _dmOpen = true; }}>
+        <button type="button" onClick={() => { dropdownStore.open = true; }}>
           {children}
         </button>
       );
     },
-    DropdownMenuContent: ({ children }: { children: React.ReactNode }) => (
-      <div data-state={_dmOpen ? "open" : "closed"} data-testid="dropdown-menu-content">
-        {children}
-      </div>
-    ),
+    DropdownMenuContent,
     DropdownMenuItem: ({ children, onClick, className, asChild }: { children: React.ReactNode; onClick?: () => void; className?: string; asChild?: boolean }) => {
       if (asChild && React.isValidElement(children)) {
         return React.cloneElement(children as React.ReactElement, {
@@ -330,8 +358,8 @@ const createMockUser = (overrides: Partial<User> = {}): User => ({
 describe("ProjectCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // Stavy dropdownu a dialogu se resetují automaticky s každým renderem (useState v mocku)
-    _dmOpen = false;
+    // Reset dropdown stav pomocí lokální funkce
+    resetDropdownState();
 
     vi.spyOn(ProjectsContext, "useProjects").mockReturnValue({
       projects: [],
@@ -700,7 +728,7 @@ describe("ProjectCard", () => {
       renderWithProviders(<ProjectCard project={project} />);
 
       // Prázdný popis by měl být zobrazen jako prázdný paragraph
-      // V kódu je to: <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{project.description}</p>
+      // V kóde je to: <p className="mt-1 line-clamp-2 text-sm text-muted-foreground">{project.description}</p>
       const paragraphs = document.querySelectorAll('p.text-muted-foreground');
       expect(paragraphs.length).toBeGreaterThan(0);
       // Prázdný description by měl vést ke prázdnému paragraphu
