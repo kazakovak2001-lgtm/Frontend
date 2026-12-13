@@ -20,7 +20,40 @@ backend_health="$evidence_dir/backend-health.json"
 frontend_health="$evidence_dir/frontend-health.json"
 
 mkdir -p "$evidence_dir"
-node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
+# Caller SHA expectations must equal the manifest pins, not the checkouts'
+# HEADs, so the verifier is run without the exported actual SHAs.
+env -u INTEGRATION_FRONTEND_SHA -u INTEGRATION_BACKEND_SHA \
+  node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
+
+# Ollama is the only permitted LLM provider and the backend answers 503 on the
+# chat and concept routes without one. There is no real model here, so use the
+# backend repository's Ollama protocol test double. It proves the HTTP contract
+# and persistence plumbing only, not generated content quality.
+ollama_double_port=11435
+ollama_double_log="$evidence_dir/ollama-test-double.log"
+if [[ -f "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" ]]; then
+  pkill -f "scripts/ci/ollama-test-double.mjs" >/dev/null 2>&1 || true
+  nohup env PORT="$ollama_double_port" HOST=0.0.0.0 \
+    node "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" \
+    >"$ollama_double_log" 2>&1 &
+  for attempt in $(seq 1 15); do
+    if curl --fail --silent "http://127.0.0.1:$ollama_double_port/api/tags" >/dev/null; then
+      break
+    fi
+    if [[ "$attempt" -eq 15 ]]; then
+      cat "$ollama_double_log" >&2 || true
+      exit 1
+    fi
+    sleep 1
+  done
+  ollama_args=(
+    --add-host host.docker.internal:host-gateway
+    --env "OLLAMA_URL=http://host.docker.internal:$ollama_double_port"
+    --env OLLAMA_MODEL=test-double
+  )
+else
+  ollama_args=()
+fi
 
 docker rm --force "$frontend_container" "$backend_container" >/dev/null 2>&1 || true
 
@@ -38,6 +71,7 @@ docker run --detach \
   --env STORAGE_PROVIDER=inmemory \
   --env ALLOW_INMEMORY_STORAGE_IN_PRODUCTION=true \
   --env FRONTEND_URL="$frontend_origin" \
+  "${ollama_args[@]}" \
   "$backend_image" >/dev/null
 
 for attempt in $(seq 1 30); do

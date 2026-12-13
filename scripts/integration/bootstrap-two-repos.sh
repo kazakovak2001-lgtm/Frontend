@@ -15,8 +15,12 @@ done
 
 script_dir="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 frontend_root="$(cd "$script_dir/../.." && pwd)"
-manifest_backend_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.stdout.write(pair.backend.candidateSha)" "$frontend_root/config/integration/paired-release.json")"
-backend_sha="${INTEGRATION_BACKEND_SHA:-$manifest_backend_sha}"
+# The manifest pins the backend product commit. The checkout is the trusted
+# release branch tip (or INTEGRATION_BACKEND_REF), which may carry later
+# administrative commits on top of the pin; verify-paired-repositories.mjs
+# proves the pin is an ancestor of that checkout and that its inventory agrees.
+manifest_backend_branch="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync(process.argv[1],'utf8')); process.stdout.write(pair.backend.candidateBranch)" "$frontend_root/config/integration/paired-release.json")"
+backend_ref="${INTEGRATION_BACKEND_REF:-origin/$manifest_backend_branch}"
 
 if [[ -e "$workspace" ]] && [[ -n "$(find "$workspace" -mindepth 1 -maxdepth 1 -print -quit 2>/dev/null)" ]]; then
   echo "Workspace must be empty: $workspace" >&2
@@ -35,7 +39,8 @@ git -C "$workspace/Frontend" rev-parse --verify "${resolved_frontend_ref}^{commi
 git -C "$workspace/Frontend" checkout --detach "$resolved_frontend_ref"
 
 git clone --no-checkout "$backend_repo" "$workspace/RobloxAIStudio2"
-git -C "$workspace/RobloxAIStudio2" checkout --detach "$backend_sha"
+git -C "$workspace/RobloxAIStudio2" rev-parse --verify "${backend_ref}^{commit}" >/dev/null
+git -C "$workspace/RobloxAIStudio2" checkout --detach "$backend_ref"
 
 frontend_sha="$(git -C "$workspace/Frontend" rev-parse HEAD)"
 actual_backend_sha="$(git -C "$workspace/RobloxAIStudio2" rev-parse HEAD)"
@@ -43,10 +48,6 @@ if [[ "$frontend_ref" =~ ^[0-9a-fA-F]{40}$ ]] && [[ "$frontend_sha" != "$fronten
   echo "Frontend checkout mismatch: expected $frontend_ref, received $frontend_sha" >&2
   exit 1
 fi
-[[ "$actual_backend_sha" == "$backend_sha" ]] || {
-  echo "Backend checkout mismatch: expected $backend_sha, received $actual_backend_sha" >&2
-  exit 1
-}
 
 npm --prefix "$workspace/Frontend" ci
 npm --prefix "$workspace/RobloxAIStudio2" ci
@@ -58,8 +59,8 @@ npm --prefix "$workspace/RobloxAIStudio2" ci
   printf 'export INTEGRATION_BACKEND_SHA=%q\n' "$actual_backend_sha"
 } >"$workspace/integration.env"
 
-INTEGRATION_FRONTEND_SHA="$frontend_sha" \
-INTEGRATION_BACKEND_SHA="$actual_backend_sha" \
+# The caller SHA expectations of the verifier must equal the manifest pins,
+# not the checkouts' HEADs, so they are deliberately not passed here.
 INTEGRATION_BACKEND_DIR="$workspace/RobloxAIStudio2" \
   node "$workspace/Frontend/scripts/integration/verify-paired-repositories.mjs"
 

@@ -46,7 +46,6 @@ jobs:
       - name: Bootstrap exact clean clones
         env:
           INTEGRATION_FRONTEND_REF: ${{ env.FRONTEND_SHA }}
-          INTEGRATION_BACKEND_SHA: ${{ steps.pair.outputs.backend_sha }}
         run: bash orchestration-source/scripts/integration/bootstrap-two-repos.sh "$WORKSPACE"
 
       - name: Start both repositories and run protected contract
