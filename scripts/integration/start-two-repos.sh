@@ -20,7 +20,9 @@ backend_health="$evidence_dir/backend-health.json"
 frontend_health="$evidence_dir/frontend-health.json"
 
 mkdir -p "$evidence_dir"
-node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
+# integration.env holds HEAD SHAs; the verifier expects manifest pins or nothing.
+env -u INTEGRATION_FRONTEND_SHA -u INTEGRATION_BACKEND_SHA \
+  node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
 
 docker rm --force "$frontend_container" "$backend_container" >/dev/null 2>&1 || true
 
