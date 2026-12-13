@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { cn } from "@/lib/utils";
-import { ChatPanel } from "@/components/chat/ChatPanel";
+import { CopilotPanel } from "@/components/chat/CopilotPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WORKSPACE_STAGE_TOOLS } from "@/components/workspace/workspaceStageTools";
 import { formatReadinessTabLabel } from "@/components/workspace/workspaceLogic";
@@ -93,9 +93,10 @@ export function WorkspaceSidePanel({
           forceMount
           className="mt-0 min-h-0 flex-1 p-3 data-[state=inactive]:hidden"
         >
-          <ChatPanel
+          <CopilotPanel
             project={project}
-            className="h-full rounded-xl bg-transparent"
+            className="h-full"
+            chatClassName="rounded-xl bg-transparent"
           />
         </TabsContent>
         {hasBrief && (
