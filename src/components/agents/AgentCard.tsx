@@ -24,8 +24,7 @@ const ROLE_ICONS: ReadonlyArray<readonly [RegExp, LucideIcon]> = [
 
 function resolveIcon(agent: Agent): LucideIcon {
   const explicit = AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] as
-    | LucideIcon
-    | undefined;
+    LucideIcon | undefined;
   if (explicit && explicit !== Bot) return explicit;
   const text = `${agent.name} ${agent.role}`;
   return ROLE_ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? Bot;
