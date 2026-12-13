@@ -72,6 +72,8 @@ function SettingsPage() {
   const [darkMode, setDarkMode] = useState(true);
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteConfirmCode, setDeleteConfirmCode] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -298,18 +300,57 @@ function SettingsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account?</AlertDialogTitle>
             <AlertDialogDescription>
-              Account deletion is not implemented in the backend yet, so nothing
-              will be removed.
+              This action is irreversible. Your account, sign-in credentials,
+              sessions, and API keys will be permanently deleted. Projects you
+              created are not deleted by this action. To confirm, type
+              "DELETE-MY-ACCOUNT" below.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="delete-confirm" className="text-sm">
+                Confirmation code
+              </Label>
+              <Input
+                id="delete-confirm"
+                type="text"
+                value={deleteConfirmCode}
+                onChange={(e) => setDeleteConfirmCode(e.target.value)}
+                placeholder="Type DELETE-MY-ACCOUNT"
+                disabled={deleting}
+              />
+            </div>
+          </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
             <AlertDialogAction
-              onClick={() =>
-                toast.warning("Account deletion not yet implemented.")
-              }
+              onClick={async () => {
+                if (!user) return;
+                if (deleteConfirmCode !== "DELETE-MY-ACCOUNT") {
+                  toast.error("Please type DELETE-MY-ACCOUNT to confirm");
+                  return;
+                }
+                setDeleting(true);
+                try {
+                  await backendApi.users.delete(user.id, deleteConfirmCode);
+                  toast.success("Account deleted successfully");
+                  // Logout and redirect
+                  window.location.href = "/login";
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : "Account deletion failed",
+                  );
+                } finally {
+                  setDeleting(false);
+                  setConfirmDelete(false);
+                  setDeleteConfirmCode("");
+                }
+              }}
+              disabled={deleting || deleteConfirmCode !== "DELETE-MY-ACCOUNT"}
             >
-              Understood
+              {deleting ? "Deleting..." : "Delete account"}
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
