@@ -5,12 +5,13 @@ import { toast } from "sonner";
 import { AuthLayout } from "@/layouts/AuthLayout";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { PasswordInput } from "@/components/PasswordInput";
-import { AuthModeSwitch } from "@/components/AuthModeSwitch";
 import { Label } from "@/components/ui/label";
 import { useAuth } from "@/contexts/AuthContext";
+import { AuthModeTabs, PasswordInput } from "@/components/auth/AuthParts";
+import { parseProjectAuthSearch } from "@/lib/projectDraftSearch";
 
 export const Route = createFileRoute("/login")({
+  validateSearch: parseProjectAuthSearch,
   head: () => ({ meta: [{ title: "Log in — Roblox AI Studio" }] }),
   component: LoginPage,
 });
@@ -18,6 +19,8 @@ export const Route = createFileRoute("/login")({
 function LoginPage() {
   const { login } = useAuth();
   const navigate = useNavigate();
+  const { createProject, ...draft } = Route.useSearch();
+  const authSearch = createProject ? { ...draft, createProject } : {};
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [loading, setLoading] = useState(false);
@@ -32,7 +35,11 @@ function LoginPage() {
     try {
       await login(email, password);
       toast.success("Welcome back!");
-      navigate({ to: "/dashboard" });
+      void navigate(
+        createProject
+          ? { to: "/projects/new", search: draft, replace: true }
+          : { to: "/dashboard" },
+      );
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Login failed");
     } finally {
@@ -45,7 +52,7 @@ function LoginPage() {
       title="Welcome back"
       subtitle="Log in to continue building your games."
     >
-      <AuthModeSwitch active="login" />
+      <AuthModeTabs active="login" search={authSearch} />
       <form onSubmit={onSubmit} className="space-y-4">
         <div className="space-y-1.5">
           <Label htmlFor="email">Email</Label>
@@ -62,6 +69,7 @@ function LoginPage() {
             <Label htmlFor="password">Password</Label>
             <Link
               to="/forgot-password"
+              search={authSearch}
               className="text-xs text-primary hover:underline"
             >
               Forgot password?
@@ -89,7 +97,11 @@ function LoginPage() {
       </form>
       <p className="mt-6 text-center text-sm text-muted-foreground">
         Don't have an account?{" "}
-        <Link to="/register" className="text-primary hover:underline">
+        <Link
+          to="/register"
+          search={authSearch}
+          className="text-primary hover:underline"
+        >
           Sign up
         </Link>
       </p>

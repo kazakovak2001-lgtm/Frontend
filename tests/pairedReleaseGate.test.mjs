@@ -72,7 +72,7 @@ const CONTRACT_BACKEND = {
 
 // Builds two repositories. Product commits come first, then the pin commits that
 // name them, then administrative commits on top. Returns the pinned and HEAD SHAs.
-function buildFixture({ adminOnTop = true } = {}) {
+function buildFixture({ adminOnTop = true, descendantCandidate = false } = {}) {
   const root = mkdtempSync(path.join(tmpdir(), "paired-gate-"));
   temps.push(root);
   const frontend = path.join(root, "Frontend");
@@ -93,7 +93,7 @@ function buildFixture({ adminOnTop = true } = {}) {
   );
   const backendProduct = commit(backend, CONTRACT_BACKEND, "product backend");
 
-  commit(
+  const backendPinCommit = commit(
     backend,
     {
       "config/cutover/release-baseline.inventory.json": JSON.stringify(
@@ -122,7 +122,7 @@ function buildFixture({ adminOnTop = true } = {}) {
       releaseBranch: "release/x",
       runtimeSha: backendProduct,
       candidateBranch: "release/x",
-      candidateSha: backendProduct,
+      candidateSha: descendantCandidate ? backendPinCommit : backendProduct,
     },
     contract: {
       backendPaths: Object.keys(CONTRACT_BACKEND),
@@ -148,7 +148,14 @@ function buildFixture({ adminOnTop = true } = {}) {
     commit(frontend, { "ADMIN.md": "admin\n" }, "admin frontend");
     commit(backend, { "ADMIN.md": "admin\n" }, "admin backend");
   }
-  return { root, frontend, backend, frontendProduct, backendProduct };
+  return {
+    root,
+    frontend,
+    backend,
+    frontendProduct,
+    backendProduct,
+    backendPinCommit,
+  };
 }
 
 function runGate(fx, env = {}) {
@@ -271,4 +278,35 @@ test("passes without admin commits when HEAD equals the pins", () => {
   const fx = buildFixture({ adminOnTop: false });
   const r = runGate(fx);
   assert.equal(r.ok, true, r.output);
+});
+
+test("passes when the candidate is a descendant of the runtime commit named by the inventory", () => {
+  const fx = buildFixture({ descendantCandidate: true });
+  const r = runGate(fx, { INTEGRATION_BACKEND_SHA: fx.backendPinCommit });
+  assert.equal(r.ok, true, r.output);
+  assert.match(r.output, /"status": "verified"/);
+});
+
+test("fails when the inventory names a commit other than the manifest runtime commit", () => {
+  const fx = buildFixture({ descendantCandidate: true });
+  const manifestPath = path.join(
+    fx.frontend,
+    "config/integration/paired-release.json",
+  );
+  const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
+  manifest.backend.runtimeSha = fx.backendPinCommit;
+  commit(
+    fx.frontend,
+    {
+      "config/integration/paired-release.json": JSON.stringify(
+        manifest,
+        null,
+        2,
+      ),
+    },
+    "repoint runtime",
+  );
+  const r = runGate(fx);
+  assert.equal(r.ok, false);
+  assert.match(r.output, /Backend inventory pins/);
 });

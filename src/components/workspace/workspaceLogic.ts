@@ -1,12 +1,23 @@
 export const WORKSPACE_MODULE_STAGES = [
   "define",
-  "generate",
+  "build",
   "validate",
-  "integrate",
+  "export",
   "operate",
 ] as const;
 
 export type WorkspaceModuleStage = (typeof WORKSPACE_MODULE_STAGES)[number];
+
+// Map UI stage names to backend stage names
+// - "build" (UI) -> "generate" (backend)
+// - "export" (UI) -> "integrate" (backend)
+export function mapUIStageToBackend(
+  stage: WorkspaceModuleStage,
+): "define" | "generate" | "validate" | "integrate" | "operate" {
+  if (stage === "build") return "generate";
+  if (stage === "export") return "integrate";
+  return stage;
+}
 
 export const WORKSPACE_MODULE_KEYS = [
   "system",
@@ -32,9 +43,9 @@ const STAGE_MODULES: Record<
   readonly WorkspaceModuleKey[]
 > = {
   define: ["knowledge", "design", "memory"],
-  generate: ["planning", "build"],
+  build: ["planning", "build"],
   validate: ["controller", "simulation", "economy", "world", "quality"],
-  integrate: ["versions"],
+  export: ["versions"],
   operate: ["system", "analytics", "operations"],
 };
 
@@ -92,6 +103,68 @@ export function getWorkspaceModuleKeys(
   return stage ? STAGE_MODULES[stage] : WORKSPACE_MODULE_KEYS;
 }
 
+/** Label of the Readiness tab in the side panel; the count is hidden at zero. */
+export type StageStatusValue =
+  "ready" | "available" | "active" | "blocked" | "idle";
+
+/**
+ * Per-stage status for the workflow stepper. "ready" means the stage has
+ * produced its result (a check mark); "available" means it can be started
+ * but has not produced one yet. Validation has no completion signal in the
+ * read model, so it is never reported as "ready".
+ */
+export function buildStageStatuses(input: {
+  activeStage: WorkspaceModuleStage;
+  isGenerating: boolean;
+  hasHistory: boolean;
+  readiness?: Pick<
+    WorkspaceDecisionContext["readiness"],
+    | "hasBlueprint"
+    | "hasExecution"
+    | "hasCompletedExecution"
+    | "canValidate"
+    | "studioConnected"
+  >;
+}): Record<WorkspaceModuleStage, StageStatusValue> {
+  const { activeStage, isGenerating, hasHistory, readiness } = input;
+  const active = (stage: WorkspaceModuleStage) => activeStage === stage;
+  return {
+    define: active("define")
+      ? "active"
+      : readiness?.hasBlueprint
+        ? "ready"
+        : "idle",
+    build: active("build")
+      ? "active"
+      : isGenerating
+        ? "active"
+        : readiness?.hasExecution
+          ? "ready"
+          : readiness?.hasBlueprint
+            ? "available"
+            : "blocked",
+    validate: active("validate")
+      ? "active"
+      : readiness?.canValidate
+        ? "available"
+        : "blocked",
+    export: active("export")
+      ? "active"
+      : readiness?.hasCompletedExecution
+        ? readiness.studioConnected
+          ? "ready"
+          : "available"
+        : "blocked",
+    operate: active("operate") ? "active" : hasHistory ? "available" : "idle",
+  };
+}
+
+export function formatReadinessTabLabel(blockerCount: number): string {
+  return blockerCount > 0
+    ? `Readiness & Blockers (${blockerCount})`
+    : "Readiness & Blockers";
+}
+
 export function buildWorkspaceBlockers(
   workspace?: WorkspaceDecisionContext,
 ): string[] {
@@ -133,7 +206,7 @@ export function getWorkspaceNextAction(
   }
   if (!workspace.readiness.hasCompletedExecution) {
     return {
-      stage: "generate",
+      stage: "build",
       title: "Complete a generation run",
       description:
         "Start or inspect the execution until a completed package exists.",
@@ -148,7 +221,7 @@ export function getWorkspaceNextAction(
   }
   if (!workspace.readiness.studioConnected) {
     return {
-      stage: "integrate",
+      stage: "export",
       title: "Connect Roblox Studio",
       description: "Review the package and establish the Studio bridge.",
     };
@@ -156,14 +229,14 @@ export function getWorkspaceNextAction(
   if (!workspace.readiness.studioArtifactVerified) {
     return workspace.readiness.studioVerificationStatus === "failed"
       ? {
-          stage: "integrate",
+          stage: "export",
           title: "Resolve Studio verification",
           description:
             workspace.readiness.studioVerificationError ??
             "Review the failed artifact import before release.",
         }
       : {
-          stage: "integrate",
+          stage: "export",
           title: "Complete Studio verification",
           description:
             "Sync the generated package and wait for exact artifact receipts.",

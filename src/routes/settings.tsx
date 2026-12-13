@@ -1,6 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User2, Palette, Shield, Trash2, AlertCircle } from "lucide-react";
+import {
+  User2,
+  Bell,
+  CreditCard,
+  Palette,
+  Lock,
+  Shield,
+  Trash2,
+} from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -11,7 +19,6 @@ import { Switch } from "@/components/ui/switch";
 import { Badge } from "@/components/ui/badge";
 import { Separator } from "@/components/ui/separator";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/contexts/AuthContext";
 import { initials } from "@/utils/format";
 import { toast } from "sonner";
@@ -26,11 +33,32 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { cn } from "@/lib/utils";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings — Roblox AI Studio" }] }),
   component: SettingsPage,
 });
+
+function SettingRow({
+  title,
+  desc,
+  children,
+}: {
+  title: string;
+  desc: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex items-center justify-between">
+      <div>
+        <p className="font-medium">{title}</p>
+        <p className="text-sm text-muted-foreground">{desc}</p>
+      </div>
+      {children}
+    </div>
+  );
+}
 
 function SettingsPage() {
   const { user, updateUser } = useAuth();
@@ -102,150 +130,172 @@ function SettingsPage() {
   };
 
   return (
-    <>
-      <AppLayout>
-        <PageHeader
-          title="Settings"
-          description="Manage your account, preferences and integrations."
-        />
+    <AppLayout>
+      <PageHeader
+        title="Settings"
+        description="Manage your account, preferences and integrations."
+      />
 
-        <Tabs defaultValue="profile">
-          <TabsList className="mb-6 flex h-auto w-full flex-wrap justify-start gap-1 bg-card/50 p-1">
-            <TabsTrigger value="profile">
-              <User2 className="mr-1.5 h-4 w-4" />
-              Profile
-            </TabsTrigger>
-            <TabsTrigger value="preferences">
-              <Palette className="mr-1.5 h-4 w-4" />
-              Preferences
-            </TabsTrigger>
-          </TabsList>
-
+      <div className="grid gap-6 lg:grid-cols-[1fr_400px]">
+        {/* Left Column: Profile + Preferences */}
+        <section className="space-y-6">
           {/* Profile */}
-          <TabsContent value="profile">
-            <Card className="max-w-2xl space-y-6 border-border/60 bg-card/50 p-6">
-              <div className="flex items-center gap-4">
-                <Avatar className="h-16 w-16">
-                  <AvatarFallback className="bg-gradient-primary text-lg text-primary-foreground">
-                    {initials(name || "User")}
-                  </AvatarFallback>
-                </Avatar>
-                <div>
-                  <p className="font-semibold">{name || "Your name"}</p>
-                  <Badge
-                    variant="outline"
-                    className="mt-1 border-primary/40 text-primary"
-                  >
-                    {user?.plan ?? "Free"} plan
-                  </Badge>
-                </div>
+          <Card className="space-y-6 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-4">
+              <Avatar className="h-16 w-16">
+                <AvatarFallback className="bg-gradient-primary text-lg text-primary-foreground">
+                  {initials(name || "User")}
+                </AvatarFallback>
+              </Avatar>
+              <div>
+                <p className="font-semibold">{name || "Your name"}</p>
+                <Badge
+                  variant="outline"
+                  className="mt-1 border-primary/40 text-primary"
+                >
+                  {user?.plan ?? "Free"} plan
+                </Badge>
               </div>
-              <Separator className="bg-border/60" />
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div className="space-y-1.5">
-                  <Label htmlFor="name">Full name</Label>
-                  <Input
-                    id="name"
-                    value={name}
-                    onChange={(e) => setName(e.target.value)}
-                  />
-                </div>
-                <div className="space-y-1.5">
-                  <Label htmlFor="email">Email</Label>
-                  <Input
-                    id="email"
-                    type="email"
-                    value={email}
-                    onChange={(e) => setEmail(e.target.value)}
-                  />
-                </div>
+            </div>
+            <Separator className="bg-border/60" />
+            <div className="grid gap-5 sm:grid-cols-2">
+              <div className="space-y-1.5">
+                <Label htmlFor="name">Full name</Label>
+                <Input
+                  id="name"
+                  value={name}
+                  onChange={(e) => setName(e.target.value)}
+                />
               </div>
-              <Button
-                disabled={saving || !name.trim() || !email.trim()}
-                className="bg-gradient-primary text-primary-foreground shadow-glow"
-                onClick={() => void saveProfile()}
-              >
-                Save changes
-              </Button>
-            </Card>
-          </TabsContent>
+              <div className="space-y-1.5">
+                <Label htmlFor="email">Email</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                />
+              </div>
+            </div>
+            <Button
+              disabled={saving || !name.trim() || !email.trim()}
+              className="bg-gradient-primary text-primary-foreground shadow-glow"
+              onClick={() => void saveProfile()}
+            >
+              Save changes
+            </Button>
+          </Card>
 
           {/* Preferences */}
-          <TabsContent value="preferences">
-            <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Dark mode</p>
-                  <p className="text-sm text-muted-foreground">
-                    Roblox AI Studio is optimized for dark mode.
-                  </p>
-                </div>
-                <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-2">
+              <Palette className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold">Preferences</h3>
+            </div>
+            <SettingRow
+              title="Dark mode"
+              desc="Roblox AI Studio is optimized for dark mode."
+            >
+              <Switch checked={darkMode} onCheckedChange={setDarkMode} />
+            </SettingRow>
+            <Separator className="bg-border/60" />
+            <div className="flex items-center gap-2 text-sm font-medium text-muted-foreground">
+              <Bell className="h-4 w-4" /> Notifications
+            </div>
+            {[
+              {
+                key: "product",
+                label: "Product updates",
+                desc: "News about new features and releases.",
+              },
+              {
+                key: "generation",
+                label: "Generation alerts",
+                desc: "Get notified when a project finishes generating.",
+              },
+              {
+                key: "marketing",
+                label: "Marketing emails",
+                desc: "Tips, offers and community highlights.",
+              },
+            ].map((row, i, arr) => (
+              <div key={row.key}>
+                <SettingRow title={row.label} desc={row.desc}>
+                  <Switch
+                    checked={notif[row.key as keyof typeof notif]}
+                    onCheckedChange={(v) =>
+                      setNotif((p) => ({ ...p, [row.key]: v }))
+                    }
+                  />
+                </SettingRow>
+                {i < arr.length - 1 && (
+                  <Separator className="mt-5 bg-border/60" />
+                )}
               </div>
-              <Separator className="bg-border/60" />
-              {[
-                {
-                  key: "product",
-                  label: "Product updates",
-                  desc: "News about new features and releases.",
-                },
-                {
-                  key: "generation",
-                  label: "Generation alerts",
-                  desc: "Get notified when a project finishes generating.",
-                },
-                {
-                  key: "marketing",
-                  label: "Marketing emails",
-                  desc: "Tips, offers and community highlights.",
-                },
-              ].map((row, i, arr) => (
-                <div key={row.key}>
-                  <div className="flex items-center justify-between">
-                    <div>
-                      <p className="font-medium">{row.label}</p>
-                      <p className="text-sm text-muted-foreground">
-                        {row.desc}
-                      </p>
-                    </div>
-                    <Switch
-                      checked={notif[row.key as keyof typeof notif]}
-                      onCheckedChange={(v) =>
-                        setNotif((p) => ({ ...p, [row.key]: v }))
-                      }
-                    />
-                  </div>
-                  {i < arr.length - 1 && (
-                    <Separator className="mt-5 bg-border/60" />
-                  )}
-                </div>
-              ))}
-              <Button disabled={saving} onClick={() => void savePreferences()}>
-                Save preferences
-              </Button>
-            </Card>
-          </TabsContent>
-        </Tabs>
+            ))}
+            <Button disabled={saving} onClick={() => void savePreferences()}>
+              Save preferences
+            </Button>
+          </Card>
+        </section>
 
-        {/* Danger Zone - Account Deletion */}
-        <Card className="max-w-2xl space-y-4 border-destructive/30 bg-destructive/5 p-6 mt-6">
-          <div className="flex items-center gap-2">
-            <Shield className="h-5 w-5 text-destructive" />
-            <h3 className="font-semibold text-destructive">Danger Zone</h3>
-          </div>
-          <p className="text-sm text-muted-foreground">
-            Irreversible actions. Proceed with caution.
-          </p>
-          <Button
-            variant="destructive"
-            className="border-destructive/40 hover:bg-destructive/10"
-            onClick={() => setConfirmDelete(true)}
-          >
-            <Trash2 className="mr-2 h-4 w-4" /> Delete account
-          </Button>
-        </Card>
-      </AppLayout>
+        {/* Right Column: Integrations & Billing */}
+        <section className="space-y-6">
+          {/* Integrations & Billing */}
+          <Card className="space-y-5 border-border/60 bg-card/50 p-6">
+            <div className="flex items-center gap-2">
+              <CreditCard className="h-5 w-5 text-primary" />
+              <h3 className="font-semibold">Integrations &amp; Billing</h3>
+            </div>
+            <SettingRow
+              title="API keys"
+              desc="Public API is in development; key generation is not enabled."
+            >
+              <Badge
+                variant="outline"
+                className="border-warning/40 text-warning"
+              >
+                Not configured
+              </Badge>
+            </SettingRow>
+            <Separator className="bg-border/60" />
+            <SettingRow
+              title="Current plan"
+              desc={`You are on the ${user?.plan ?? "Free"} plan.`}
+            >
+              <Badge
+                variant="outline"
+                className="border-primary/40 text-primary"
+              >
+                {user?.plan ?? "Free"}
+              </Badge>
+            </SettingRow>
+            <Separator className="bg-border/60" />
+            <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
+              <Lock className="h-4 w-4" /> Billing provider is not configured in
+              the backend.
+            </div>
+          </Card>
 
+          {/* Danger Zone */}
+          <Card className="space-y-4 border-destructive/30 bg-destructive/5 p-6">
+            <div className="flex items-center gap-2">
+              <Shield className="h-5 w-5 text-destructive" />
+              <h3 className="font-semibold text-destructive">Danger Zone</h3>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Irreversible actions. Proceed with caution.
+            </p>
+            <Button
+              variant="destructive"
+              className="border-destructive/40 hover:bg-destructive/10"
+              onClick={() => setConfirmDelete(true)}
+            >
+              <Trash2 className="mr-2 h-4 w-4" /> Delete account
+            </Button>
+          </Card>
+        </section>
+      </div>
       <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
         <AlertDialogContent>
           <AlertDialogHeader>
@@ -328,6 +378,6 @@ function SettingsPage() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </AppLayout>
   );
 }

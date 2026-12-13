@@ -1,6 +1,39 @@
 import type { Agent, GameGenre, Difficulty } from "@/types";
+import {
+  Map,
+  Palette,
+  Boxes,
+  Code2,
+  LayoutDashboard,
+  ShieldCheck,
+  Lock,
+  FileText,
+  Target,
+  TrendingUp,
+  BookOpen,
+  Gauge,
+  Shield,
+  CheckCircle,
+} from "lucide-react";
 
 export const APP_NAME = "Roblox AI Studio";
+
+export const AGENT_ICONS = {
+  Map,
+  Palette,
+  Boxes,
+  Code2,
+  LayoutDashboard,
+  ShieldCheck,
+  Lock,
+  FileText,
+  Target,
+  TrendingUp,
+  BookOpen,
+  Gauge,
+  Shield,
+  CheckCircle,
+} as const;
 
 export const GAME_TYPES = [
   "Mining Simulator",

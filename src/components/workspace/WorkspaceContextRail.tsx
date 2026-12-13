@@ -58,10 +58,7 @@ export function WorkspaceContextRail({
   const activity = recentActivity.slice(-4).reverse();
 
   return (
-    <aside
-      className="space-y-4 xl:sticky xl:top-6 xl:self-start"
-      aria-label="Workspace context"
-    >
+    <aside className="space-y-4" aria-label="Workspace context">
       <Card className="border-border/60 bg-card/60 p-4">
         <div className="flex items-start justify-between gap-3">
           <div>

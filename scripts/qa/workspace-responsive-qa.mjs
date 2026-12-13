@@ -121,6 +121,8 @@ const cases = [
     stage: "define",
     stageHeading: "Define the project",
     expectedToolHeading: "Definition intelligence",
+    // Define tools live in the side panel's "Improve brief" tab from xl up.
+    sideTab: "Improve brief",
     workflowRows: 1,
     contextPlacement: "side",
   },
@@ -138,10 +140,12 @@ const cases = [
     name: "mobile-integrate",
     width: 390,
     height: 844,
-    stage: "integrate",
+    stage: "export",
     stageHeading: "Integrate and export",
     expectedToolHeading: "Project Versioning",
-    workflowRows: 5,
+    toolsInDock: true,
+    // Below sm the stepper is one row of chips; only the current stage is named.
+    workflowRows: 1,
     contextPlacement: "below",
   },
 ];
@@ -228,10 +232,20 @@ async function inspectViewport(browserInstance, testCase) {
       .getByRole("heading", { name: project.name })
       .waitFor({ timeout: 45_000 });
     await page.getByRole("heading", { name: testCase.stageHeading }).waitFor();
+    if (testCase.sideTab) {
+      await page.getByRole("tab", { name: testCase.sideTab }).click();
+    }
+    if (testCase.toolsInDock) {
+      // Technical tools live in a collapsed bottom dock; open it first.
+      await page.getByTestId("workspace-dev-dock-toggle").click();
+      // Playwright scrolls the toggle into view on narrow viewports; that is the
+      // harness, not a page jump, so reset before measuring.
+      await page.evaluate(() => window.scrollTo(0, 0));
+    }
     await page
       .getByText(testCase.expectedToolHeading, { exact: true })
       .waitFor();
-    if (testCase.stage === "integrate") {
+    if (testCase.stage === "export") {
       await page
         .getByText("Generated artifacts verified", { exact: true })
         .waitFor();
@@ -269,6 +283,12 @@ async function inspectViewport(browserInstance, testCase) {
       }
       const canvasRect = stageCanvas.getBoundingClientRect();
       const railRect = contextRail.getBoundingClientRect();
+      const sideColumn =
+        contextRail.closest("[data-workspace-side]") ?? contextRail;
+      const sideRect = sideColumn.getBoundingClientRect();
+      const mainRect = (
+        stageCanvas.closest("[data-workspace-main]") ?? stageCanvas
+      ).getBoundingClientRect();
       const workflowRect = workflow.getBoundingClientRect();
 
       return {
@@ -297,6 +317,8 @@ async function inspectViewport(browserInstance, testCase) {
             ?.textContent?.trim() ?? "",
         canvas: toRect(canvasRect),
         contextRail: toRect(railRect),
+        sideColumn: toRect(sideRect),
+        main: toRect(mainRect),
       };
 
       function toRect(value) {
@@ -349,12 +371,12 @@ async function inspectViewport(browserInstance, testCase) {
 
     if (testCase.contextPlacement === "side") {
       assert.ok(
-        metrics.contextRail.left >= metrics.canvas.right - 2,
+        metrics.sideColumn.left >= metrics.canvas.right - 2,
         `${testCase.name}: context rail is not beside the stage canvas`,
       );
       assert.ok(
-        Math.abs(metrics.contextRail.top - metrics.canvas.top) < 16,
-        `${testCase.name}: context rail top is misaligned`,
+        Math.abs(metrics.sideColumn.top - metrics.main.top) < 16,
+        `${testCase.name}: context column top is misaligned`,
       );
     } else {
       assert.ok(

@@ -12,8 +12,7 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import type { Agent } from "@/types";
-
-const AGENT_ICONS: Readonly<Record<string, LucideIcon>> = { Bot };
+import { AGENT_ICONS } from "@/constants";
 
 const ROLE_ICONS: ReadonlyArray<readonly [RegExp, LucideIcon]> = [
   [/plan|architect/i, Brain],
@@ -24,13 +23,14 @@ const ROLE_ICONS: ReadonlyArray<readonly [RegExp, LucideIcon]> = [
 ];
 
 function resolveIcon(agent: Agent): LucideIcon {
-  const explicit = AGENT_ICONS[agent.icon];
+  const explicit = AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] as
+    LucideIcon | undefined;
   if (explicit && explicit !== Bot) return explicit;
   const text = `${agent.name} ${agent.role}`;
   return ROLE_ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? Bot;
 }
 
-export function AgentCard({ agent }: { agent: Agent }) {
+export function AgentCard({ agent }: { agent: Agent & { errors?: string[] } }) {
   const Icon = resolveIcon(agent);
   const hasProgress = typeof agent.progress === "number";
 
@@ -52,6 +52,13 @@ export function AgentCard({ agent }: { agent: Agent }) {
       <h3 className="mt-4 font-semibold">{agent.name}</h3>
       <p className="text-xs font-medium text-primary">{agent.role}</p>
       <p className="mt-2 text-sm text-muted-foreground">{agent.description}</p>
+      {agent.errors?.length ? (
+        <ul className="mt-2 space-y-1 break-words text-sm text-destructive">
+          {[...new Set(agent.errors)].map((error) => (
+            <li key={error}>{error}</li>
+          ))}
+        </ul>
+      ) : null}
       {hasProgress && (
         <div className="mt-4">
           <div className="mb-1 flex justify-between text-xs text-muted-foreground">

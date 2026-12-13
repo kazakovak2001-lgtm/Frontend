@@ -136,12 +136,10 @@ try {
     waitUntil: "networkidle",
   });
   await page
-    .getByLabel("What game do you want to build?")
+    .getByLabel("What would you like to build?")
     .fill(
       "A deterministic integration fixture used to verify PostgreSQL-backed backend restart recovery.",
     );
-  // The project name lives in the collapsed "Advanced options" section.
-  await page.getByRole("button", { name: "Advanced options" }).click();
   await page.getByLabel("Project name").fill(projectName);
 
   await Promise.all([

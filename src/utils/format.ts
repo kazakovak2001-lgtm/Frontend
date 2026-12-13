@@ -12,7 +12,7 @@ export function formatRelativeTime(iso: string): string {
 }
 
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString(undefined, {
+  return new Date(iso).toLocaleDateString("en", {
     year: "numeric",
     month: "short",
     day: "numeric",

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
+  applyDesignPatch,
+  summarizeBrief,
   buildConceptPatch,
   buildMapPatch,
   conceptFormFromProject,
@@ -187,4 +189,52 @@ test("reconcile keeps a user-edited field and returns same object if unchanged",
     reconcileForm(baseline, baseline, mapFormFromProject(opened)),
     baseline,
   );
+});
+
+test("a value restored while a save is pending is sent again", () => {
+  // Description A is being saved; the user restores the original text and
+  // edits the genre. Diffing against the stale project would drop the
+  // description and leave A stored.
+  const pending = buildConceptPatch(base, {
+    ...conceptFormFromProject(base),
+    description: "A",
+  });
+  assert.deepEqual(pending, { description: "A" });
+  const afterPending = applyDesignPatch(base, pending ?? {});
+  const restored = { ...conceptFormFromProject(base), genre: "Obby" as const };
+  assert.deepEqual(buildConceptPatch(base, restored), { genre: "Obby" });
+  assert.deepEqual(buildConceptPatch(afterPending, restored), {
+    description: "Idea",
+    genre: "Obby",
+  });
+});
+
+test("applyDesignPatch merges design sections key by key", () => {
+  const p = { ...base, gameConcept: { vision: "V", coreMechanics: ["a"] } };
+  const merged = applyDesignPatch(p, { gameConcept: { vision: "W" } });
+  assert.deepEqual(merged.gameConcept, { vision: "W", coreMechanics: ["a"] });
+  assert.equal(merged.description, "Idea");
+});
+
+test("summarizeBrief counts only filled free-text fields of the saved project", () => {
+  assert.deepEqual(summarizeBrief(base), {
+    filled: 1,
+    total: 5,
+    missing: [
+      "Vision",
+      "Main gameplay loop",
+      "Core mechanics",
+      "Intended player experience",
+    ],
+  });
+  const full = {
+    ...base,
+    gameConcept: {
+      vision: "V",
+      gameplayLoop: "L",
+      coreMechanics: ["a"],
+      playerExperience: "E",
+    },
+  };
+  assert.deepEqual(summarizeBrief(full), { filled: 5, total: 5, missing: [] });
 });

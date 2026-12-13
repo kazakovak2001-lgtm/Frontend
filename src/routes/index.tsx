@@ -21,8 +21,6 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/Logo";
-import { PromptStarter } from "@/components/PromptStarter";
-import { savePromptDraft } from "@/lib/promptDraft";
 import { APP_NAME } from "@/constants";
 import heroPreview from "@/assets/hero-preview.jpg";
 import { cn } from "@/lib/utils";
@@ -173,24 +171,15 @@ function LandingHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center justify-between px-4 sm:px-6 lg:px-8">
         <Logo />
         <nav className="hidden items-center gap-8 text-sm text-muted-foreground md:flex">
-          <a
-            href="#features"
-            className="transition-colors hover:text-foreground"
-          >
-            Features
-          </a>
-          <a href="#how" className="transition-colors hover:text-foreground">
-            How it works
-          </a>
-          <a
-            href="#pricing"
-            className="transition-colors hover:text-foreground"
-          >
-            Pricing
-          </a>
-          <a href="#faq" className="transition-colors hover:text-foreground">
-            FAQ
-          </a>
+          {NAV.map(([href, label]) => (
+            <a
+              key={href}
+              href={href}
+              className="transition-colors hover:text-foreground"
+            >
+              {label}
+            </a>
+          ))}
         </nav>
         <div className="flex items-center gap-2">
           <Button asChild variant="ghost" className="hidden sm:inline-flex">
@@ -208,8 +197,86 @@ function LandingHeader() {
   );
 }
 
-function LandingPage() {
+const NAV = [
+  ["#features", "Features"],
+  ["#how", "How it works"],
+  ["#pricing", "Pricing"],
+  ["#faq", "FAQ"],
+] as const;
+
+function SectionHeading({
+  children,
+  sub,
+}: {
+  children: React.ReactNode;
+  sub?: string;
+}) {
+  return (
+    <div className="mx-auto max-w-2xl text-center">
+      <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
+        {children}
+      </h2>
+      {sub && <p className="mt-4 text-muted-foreground">{sub}</p>}
+    </div>
+  );
+}
+
+const HERO_GENRES = ["Simulator", "Obby", "Tycoon", "RPG"] as const;
+
+function HeroPromptBar() {
   const navigate = useNavigate();
+  const [prompt, setPrompt] = useState("");
+  const [genre, setGenre] = useState<(typeof HERO_GENRES)[number]>("Simulator");
+
+  const submit = (e: React.FormEvent) => {
+    e.preventDefault();
+    void navigate({
+      to: "/projects/new",
+      search: { prompt: prompt.trim() || undefined, genre },
+    });
+  };
+
+  return (
+    <form onSubmit={submit} className="mx-auto mt-10 max-w-2xl animate-fade-in">
+      <div className="flex items-center gap-2 rounded-2xl border border-primary/30 bg-card/70 p-2 shadow-glow backdrop-blur">
+        <Sparkles className="ml-3 h-5 w-5 shrink-0 text-primary" />
+        <input
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          aria-label="Describe your game"
+          placeholder="Describe your game… e.g. Mining simulator with pets"
+          className="min-w-0 flex-1 bg-transparent px-2 py-3 text-sm outline-none placeholder:text-muted-foreground focus-visible:rounded-lg focus-visible:ring-2 focus-visible:ring-primary"
+        />
+        <Button
+          type="submit"
+          className="bg-gradient-primary text-primary-foreground"
+        >
+          Build <ArrowRight className="ml-1 h-4 w-4" />
+        </Button>
+      </div>
+      <div className="mt-4 flex flex-wrap justify-center gap-2">
+        {HERO_GENRES.map((g) => (
+          <button
+            key={g}
+            type="button"
+            aria-pressed={genre === g}
+            onClick={() => setGenre(g)}
+            className={cn(
+              "rounded-full border px-3.5 py-1 text-xs font-medium transition-colors",
+              genre === g
+                ? "border-primary bg-primary/15 text-primary"
+                : "border-border/60 text-muted-foreground hover:border-primary/40 hover:text-foreground",
+            )}
+          >
+            {g}
+          </button>
+        ))}
+      </div>
+    </form>
+  );
+}
+
+function LandingPage() {
   return (
     <div className="min-h-screen bg-background">
       <LandingHeader />
@@ -234,21 +301,7 @@ function LandingPage() {
             designs, builds and ships it. From “Mining Simulator with pets and
             rebirths” to a playable game.
           </p>
-          <div className="mx-auto mt-8 max-w-2xl animate-fade-in">
-            <PromptStarter
-              submitLabel="Start building"
-              onSubmit={(prompt) => {
-                savePromptDraft(prompt);
-                void navigate({ to: "/register" });
-              }}
-            />
-            <p className="mt-4 text-sm text-muted-foreground">
-              Already have an account?{" "}
-              <Link to="/login" className="text-primary hover:underline">
-                Log in
-              </Link>
-            </p>
-          </div>
+          <HeroPromptBar />
 
           {/* App preview */}
           <div className="relative mx-auto mt-16 max-w-5xl animate-scale-in">
@@ -271,15 +324,10 @@ function LandingPage() {
         id="features"
         className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Everything you need to{" "}
-            <span className="text-gradient">ship faster</span>
-          </h2>
-          <p className="mt-4 text-muted-foreground">
-            A full studio designed around an AI-first game development workflow.
-          </p>
-        </div>
+        <SectionHeading sub="A full studio designed around an AI-first game development workflow.">
+          Everything you need to{" "}
+          <span className="text-gradient">ship faster</span>
+        </SectionHeading>
         <div className="mt-14 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
           {BENEFITS.map((b) => (
             <div
@@ -299,14 +347,9 @@ function LandingPage() {
       {/* How it works */}
       <section id="how" className="border-y border-border/40 bg-card/30">
         <div className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8">
-          <div className="mx-auto max-w-2xl text-center">
-            <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-              How it works
-            </h2>
-            <p className="mt-4 text-muted-foreground">
-              Four steps from idea to playable game.
-            </p>
-          </div>
+          <SectionHeading sub="Four steps from idea to playable game.">
+            How it works
+          </SectionHeading>
           <div className="mt-14 grid gap-6 md:grid-cols-2 lg:grid-cols-4">
             {STEPS.map((s) => (
               <div
@@ -329,14 +372,9 @@ function LandingPage() {
         id="pricing"
         className="mx-auto max-w-7xl px-4 py-24 sm:px-6 lg:px-8"
       >
-        <div className="mx-auto max-w-2xl text-center">
-          <h2 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">
-            Simple, transparent pricing
-          </h2>
-          <p className="mt-4 text-muted-foreground">
-            Placeholder plans — billing connects in a future release.
-          </p>
-        </div>
+        <SectionHeading sub="Placeholder plans — billing connects in a future release.">
+          Simple, transparent pricing
+        </SectionHeading>
         <div className="mt-14 grid gap-6 lg:grid-cols-3">
           {PRICING.map((p) => (
             <div
