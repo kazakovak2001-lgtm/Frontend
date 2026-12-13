@@ -40,6 +40,7 @@ async function loadBackendApi(caseName: string) {
         delete: (
           id: string,
           confirmationCode: string,
+          password?: string,
         ) => Promise<{ deleted: boolean; apiKeysRevoked: number }>;
       };
     };
@@ -164,5 +165,61 @@ test("users.delete handles invalid confirmation code", async () => {
     () => backendApi.users.delete("test-user-id", "WRONG-CODE"),
     (error: unknown) =>
       error instanceof BackendApiError && error.status === 400,
+  );
+});
+
+test("users.delete sends the password in the body only, never in the URL", async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+
+  globalThis.fetch = async (input, init) => {
+    const url = String(input);
+    calls.push({ url, init });
+    return jsonResponse({
+      success: true,
+      data: { deleted: true, apiKeysRevoked: 0 },
+    });
+  };
+
+  const { backendApi } = await loadBackendApi("delete-with-password");
+  await backendApi.users.delete(
+    "test-user-id",
+    "DELETE-MY-ACCOUNT",
+    "s3cret pass&word",
+  );
+
+  const deleteCall = calls.find((c) =>
+    c.url.endsWith("/platform/users/test-user-id"),
+  );
+  assert.ok(deleteCall, "the DELETE request must target the user endpoint");
+  assert.equal(deleteCall.init?.method, "DELETE");
+  assert.equal(
+    deleteCall.url.includes("s3cret"),
+    false,
+    "the password must not appear in the URL",
+  );
+  const body = JSON.parse(deleteCall.init?.body as string);
+  assert.equal(body.confirmationCode, "DELETE-MY-ACCOUNT");
+  assert.equal(body.password, "s3cret pass&word");
+});
+
+test("users.delete omits the password field when none is given", async () => {
+  const calls: Array<{ url: string; init?: RequestInit }> = [];
+
+  globalThis.fetch = async (input, init) => {
+    calls.push({ url: String(input), init });
+    return jsonResponse({
+      success: true,
+      data: { deleted: true, apiKeysRevoked: 0 },
+    });
+  };
+
+  const { backendApi } = await loadBackendApi("delete-without-password");
+  await backendApi.users.delete("test-user-id", "DELETE-MY-ACCOUNT");
+
+  const body = JSON.parse(calls[0]?.init?.body as string);
+  assert.equal(
+    Object.prototype.hasOwnProperty.call(body, "password"),
+    false,
+    "an absent password must not be sent as an empty or undefined field",
   );
 });
