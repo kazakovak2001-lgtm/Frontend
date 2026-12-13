@@ -114,3 +114,25 @@ test("headline says in progress only after something was sent", () => {
     "Delivery in progress",
   );
 });
+
+test("stale verification does not complete the send step", () => {
+  const d = deriveStudioDelivery({
+    studio: studio("connected", "verified"),
+    stale: true,
+  });
+  assert.deepEqual(states(d), ["done", "stale", "stale"]);
+  assert.match(d.steps[1].detail, /earlier generation execution/);
+  assert.equal(d.headline, "Latest build not verified");
+  // Non-stale evidence still completes the send step.
+  assert.equal(
+    deriveStudioDelivery({ studio: studio("connected", "verified") }).steps[1]
+      .state,
+    "done",
+  );
+});
+
+test("delivered keeps the delivery in progress while awaiting acknowledgement", () => {
+  const d = deriveStudioDelivery({ studio: studio("connected", "delivered") });
+  assert.deepEqual(states(d), ["done", "done", "pending"]);
+  assert.equal(d.headline, "Delivery in progress");
+});

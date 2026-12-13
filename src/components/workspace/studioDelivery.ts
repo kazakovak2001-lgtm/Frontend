@@ -36,6 +36,12 @@ const SENT: ReadonlySet<WorkspaceStudioVerificationStatus> = new Set([
   "verified",
 ]);
 
+const IN_FLIGHT: ReadonlySet<WorkspaceStudioVerificationStatus> = new Set([
+  "queued",
+  "delivered",
+  "acknowledged",
+]);
+
 export function deriveStudioDelivery(input: {
   studio?: Pick<
     WorkspaceStudioStatus,
@@ -65,7 +71,16 @@ export function deriveStudioDelivery(input: {
   };
 
   let send: DeliveryStep;
-  if (verification && SENT.has(verification)) {
+  if (stale && verification && SENT.has(verification)) {
+    // The reported status proves delivery of an earlier execution only.
+    send = {
+      key: "send",
+      label: "Send the latest build",
+      state: "stale",
+      detail:
+        "The reported delivery belongs to an earlier generation execution; the latest build was not confirmed.",
+    };
+  } else if (verification && SENT.has(verification)) {
     send = {
       key: "send",
       label: "Send the latest build",
@@ -155,7 +170,7 @@ export function deriveStudioDelivery(input: {
         ? "Build verified in Roblox Studio"
         : !verification || verification === "idle"
           ? "Delivery not started"
-          : current
+          : current || IN_FLIGHT.has(verification)
             ? "Delivery in progress"
             : "Delivery not started";
 
