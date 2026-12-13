@@ -380,6 +380,12 @@ export const backendApi = {
         `/platform/users/${encodeURIComponent(id)}/preferences`,
         json("PUT", preferences),
       ),
+    async delete(id: string, confirmationCode: string) {
+      return request<{ deleted: boolean; apiKeysRevoked: number }>(
+        `/platform/users/${encodeURIComponent(id)}`,
+        json("DELETE", { confirmationCode }),
+      );
+    },
   },
 
   projects: {

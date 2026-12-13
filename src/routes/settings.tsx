@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { User2, Bell, KeyRound, CreditCard, Palette, Lock } from "lucide-react";
+import { User2, Bell, KeyRound, CreditCard, Palette, Lock, Shield, Trash2, AlertCircle } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -16,6 +16,16 @@ import { useAuth } from "@/contexts/AuthContext";
 import { initials } from "@/utils/format";
 import { toast } from "sonner";
 import { backendApi } from "@/services/backendApi";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({ meta: [{ title: "Settings — Roblox AI Studio" }] }),
@@ -33,6 +43,9 @@ function SettingsPage() {
   });
   const [darkMode, setDarkMode] = useState(true);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleteConfirmCode, setDeleteConfirmCode] = useState("");
+  const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
     if (!user) return;
@@ -88,6 +101,7 @@ function SettingsPage() {
   };
 
   return (
+    <>
     <AppLayout>
       <PageHeader
         title="Settings"
@@ -281,6 +295,85 @@ function SettingsPage() {
           </Card>
         </TabsContent>
       </Tabs>
+
+        {/* Danger Zone - Account Deletion */}
+        <Card className="max-w-2xl space-y-4 border-destructive/30 bg-destructive/5 p-6 mt-6">
+          <div className="flex items-center gap-2">
+            <Shield className="h-5 w-5 text-destructive" />
+            <h3 className="font-semibold text-destructive">Danger Zone</h3>
+          </div>
+          <p className="text-sm text-muted-foreground">
+            Irreversible actions. Proceed with caution.
+          </p>
+          <Button
+            variant="destructive"
+            className="border-destructive/40 hover:bg-destructive/10"
+            onClick={() => setConfirmDelete(true)}
+          >
+            <Trash2 className="mr-2 h-4 w-4" /> Delete account
+          </Button>
+        </Card>
     </AppLayout>
+
+      <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete your account?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This action is irreversible. All your projects, data, and API keys
+              will be permanently deleted. To confirm, type "DELETE-MY-ACCOUNT"
+              below.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="space-y-4">
+            <div className="space-y-2">
+              <Label htmlFor="delete-confirm" className="text-sm">
+                Confirmation code
+              </Label>
+              <Input
+                id="delete-confirm"
+                type="text"
+                value={deleteConfirmCode}
+                onChange={(e) => setDeleteConfirmCode(e.target.value)}
+                placeholder="Type DELETE-MY-ACCOUNT"
+                disabled={deleting}
+              />
+            </div>
+          </div>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={async () => {
+                if (!user) return;
+                if (deleteConfirmCode !== "DELETE-MY-ACCOUNT") {
+                  toast.error("Please type DELETE-MY-ACCOUNT to confirm");
+                  return;
+                }
+                setDeleting(true);
+                try {
+                  await backendApi.users.delete(user.id, deleteConfirmCode);
+                  toast.success("Account deleted successfully");
+                  // Logout and redirect
+                  window.location.href = "/login";
+                } catch (error) {
+                  toast.error(
+                    error instanceof Error
+                      ? error.message
+                      : "Account deletion failed"
+                  );
+                } finally {
+                  setDeleting(false);
+                  setConfirmDelete(false);
+                  setDeleteConfirmCode("");
+                }
+              }}
+              disabled={deleting || deleteConfirmCode !== "DELETE-MY-ACCOUNT"}
+            >
+              {deleting ? "Deleting..." : "Delete account"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </>
   );
 }
