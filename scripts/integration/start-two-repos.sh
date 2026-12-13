@@ -24,48 +24,6 @@ mkdir -p "$evidence_dir"
 env -u INTEGRATION_FRONTEND_SHA -u INTEGRATION_BACKEND_SHA \
   node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
 
-# Ollama is the only permitted LLM provider and the backend answers 503 on the
-# chat and concept routes without one. There is no real model here, so use the
-# backend repository's Ollama protocol test double. It proves the HTTP contract
-# and persistence plumbing only, not generated content quality.
-#
-# The double is a test fixture, not part of the product under test. The pinned
-# checkout may predate it, so take the script from the trusted release branch
-# tip; the product stays the exact pinned commit.
-ollama_double_port=11435
-ollama_double="$evidence_dir/ollama-test-double.mjs"
-ollama_double_log="$evidence_dir/ollama-test-double.log"
-ollama_args=()
-if [[ -f "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" ]]; then
-  cp "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" "$ollama_double"
-elif git -C "$INTEGRATION_BACKEND_DIR" fetch --no-tags origin release/cutover-1e-candidate >/dev/null 2>&1 && \
-  git -C "$INTEGRATION_BACKEND_DIR" show FETCH_HEAD:scripts/ci/ollama-test-double.mjs >"$ollama_double" 2>/dev/null; then
-  :
-else
-  echo "Ollama test double unavailable; the contract needs a real Ollama" >&2
-  rm -f "$ollama_double"
-fi
-if [[ -s "$ollama_double" ]]; then
-  pkill -f "ollama-test-double.mjs" >/dev/null 2>&1 || true
-  nohup env PORT="$ollama_double_port" HOST=0.0.0.0 \
-    node "$ollama_double" >"$ollama_double_log" 2>&1 &
-  for attempt in $(seq 1 15); do
-    if curl --fail --silent "http://127.0.0.1:$ollama_double_port/api/tags" >/dev/null; then
-      break
-    fi
-    if [[ "$attempt" -eq 15 ]]; then
-      cat "$ollama_double_log" >&2 || true
-      exit 1
-    fi
-    sleep 1
-  done
-  ollama_args=(
-    --add-host host.docker.internal:host-gateway
-    --env "OLLAMA_URL=http://host.docker.internal:$ollama_double_port"
-    --env OLLAMA_MODEL=test-double
-  )
-fi
-
 docker rm --force "$frontend_container" "$backend_container" >/dev/null 2>&1 || true
 
 docker build \
@@ -74,15 +32,30 @@ docker build \
   --tag "$backend_image" \
   "$INTEGRATION_BACKEND_DIR"
 
+bash "$INTEGRATION_FRONTEND_DIR/scripts/integration/start-ollama-test-double.sh" \
+  "$INTEGRATION_BACKEND_DIR" "$evidence_dir"
+# The double must outlive this launcher: the backend container keeps pointing at
+# it for later checks. stop-two-repos.sh stops it. It is only reclaimed here when
+# startup fails, so a partial pair does not leave it holding port 11435.
+startup_complete=0
+cleanup_failed_startup() {
+  if [[ "$startup_complete" -ne 1 ]]; then
+    kill "$(cat "$evidence_dir/ollama-test-double.pid" 2>/dev/null)" 2>/dev/null || true
+  fi
+}
+trap cleanup_failed_startup EXIT
+
 docker run --detach \
   --name "$backend_container" \
+  --add-host host.docker.internal:host-gateway \
+  --env OLLAMA_URL=http://host.docker.internal:11435 \
+  --env OLLAMA_MODEL=test-double \
   --publish 5051:5000 \
   --env NODE_ENV=production \
   --env PORT=5000 \
   --env STORAGE_PROVIDER=inmemory \
   --env ALLOW_INMEMORY_STORAGE_IN_PRODUCTION=true \
   --env FRONTEND_URL="$frontend_origin" \
-  "${ollama_args[@]}" \
   "$backend_image" >/dev/null
 
 for attempt in $(seq 1 30); do
@@ -142,4 +115,5 @@ E2E_FRONTEND_ORIGIN="$frontend_origin" \
 E2E_EVIDENCE_PATH="$evidence_dir/contract.json" \
   npm --prefix "$INTEGRATION_FRONTEND_DIR" run test:e2e:integration
 
+startup_complete=1
 printf 'Frontend: %s\nBackend: %s\n' "$frontend_origin" "$socket_url"
