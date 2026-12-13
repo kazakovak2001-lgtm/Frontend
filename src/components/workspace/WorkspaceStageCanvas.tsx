@@ -19,12 +19,12 @@ import { Label } from "@/components/ui/label";
 import { GameCreationWindows } from "@/components/workspace/GameCreationWindows";
 import type { GameCreationWindow } from "@/components/workspace/gameCreationWindow";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
+import { WorkspaceStudioDelivery } from "@/components/workspace/WorkspaceStudioDelivery";
 import { WorkspaceRepairPanel } from "@/components/workspace/WorkspaceRepairPanel";
 import { WorkspaceRunSummary } from "@/components/workspace/WorkspaceRunSummary";
 import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
 import type { WorkspaceReadModel } from "@/services/workspaceReadModel";
 import {
-  canSyncWorkspaceStudio,
   describeWorkspaceStudioVerification,
   type WorkspaceStudioConnectionStatus,
   type WorkspaceStudioVerificationStatus,
@@ -379,151 +379,158 @@ export function WorkspaceStageCanvas({
             )}
           </Card>
 
-          <Card className="space-y-5 border-border/60 bg-card/50 p-5">
-            <div>
-              <div className="flex items-center justify-between gap-3">
-                <h2 className="font-semibold">Roblox Studio bridge</h2>
-                <div className="flex flex-wrap justify-end gap-2">
-                  <Badge
-                    variant="outline"
-                    className={studioConnectionBadgeClass(studio?.status)}
-                  >
-                    {studio?.status ?? "unknown"}
-                  </Badge>
-                  <Badge
-                    variant="outline"
-                    className={studioVerificationBadgeClass(
-                      studio?.verificationStatus,
-                      studioVerificationIsStale,
+          <div className="min-w-0 space-y-4">
+            <WorkspaceStudioDelivery
+              studio={studio}
+              sync={studioSync}
+              stale={studioVerificationIsStale}
+              staleReason={readiness?.studioVerificationError}
+              refreshing={workspaceRefreshing}
+              syncing={busy === "studio"}
+              onRefresh={onRefresh}
+              onSync={onSyncStudio}
+            />
+            <details className="group rounded-xl border border-border/60 bg-card/30">
+              <summary className="cursor-pointer list-none px-4 py-3 text-sm font-medium text-muted-foreground">
+                Bridge and sync contract details
+              </summary>
+              <div className="px-1 pb-1">
+                <Card className="space-y-5 border-border/60 bg-card/50 p-5">
+                  <div>
+                    <div className="flex items-center justify-between gap-3">
+                      <h2 className="font-semibold">Roblox Studio bridge</h2>
+                      <div className="flex flex-wrap justify-end gap-2">
+                        <Badge
+                          variant="outline"
+                          className={studioConnectionBadgeClass(studio?.status)}
+                        >
+                          {studio?.status ?? "unknown"}
+                        </Badge>
+                        <Badge
+                          variant="outline"
+                          className={studioVerificationBadgeClass(
+                            studio?.verificationStatus,
+                            studioVerificationIsStale,
+                          )}
+                        >
+                          {studioVerificationIsStale
+                            ? "stale"
+                            : (studio?.verificationStatus ?? "unknown")}
+                        </Badge>
+                      </div>
+                    </div>
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {studio?.message ??
+                        "Studio connection status is unavailable."}
+                    </p>
+                  </div>
+
+                  <dl className="grid gap-3 text-sm">
+                    <DataField
+                      fieldKey="bridgeVersion"
+                      label="Bridge version"
+                      value={studio?.bridgeVersion ?? "unknown"}
+                    />
+                    <DataField
+                      fieldKey="lastSync"
+                      label="Last sync"
+                      value={
+                        studio?.lastSyncAt
+                          ? new Date(studio.lastSyncAt).toLocaleString()
+                          : "Never"
+                      }
+                    />
+                    <DataField
+                      fieldKey="pendingChanges"
+                      label="Pending changes"
+                      value={String(studio?.pendingChanges ?? 0)}
+                    />
+                    <DataField
+                      fieldKey="verifiedExecution"
+                      label="Verified execution"
+                      value={studio?.verifiedExecutionId ?? "Not verified"}
+                    />
+                    <DataField
+                      fieldKey="verifiedArtifacts"
+                      label="Verified artifacts"
+                      value={
+                        studio?.verifiedArtifactCount === undefined
+                          ? "Not verified"
+                          : String(studio.verifiedArtifactCount)
+                      }
+                    />
+                  </dl>
+
+                  <Card
+                    className={cn(
+                      "space-y-1 p-4 text-xs",
+                      studioVerificationCardClass(
+                        studio?.verificationStatus,
+                        studioVerificationIsStale,
+                      ),
                     )}
                   >
-                    {studioVerificationIsStale
-                      ? "stale"
-                      : (studio?.verificationStatus ?? "unknown")}
-                  </Badge>
-                </div>
+                    <p className="font-medium text-foreground">
+                      {studioVerificationTitle(
+                        studio?.verificationStatus,
+                        studioVerificationIsStale,
+                      )}
+                    </p>
+                    <p className="text-muted-foreground">
+                      {studioVerificationIsStale
+                        ? (readiness?.studioVerificationError ??
+                          "Studio verification belongs to an earlier generation execution.")
+                        : studio
+                          ? describeWorkspaceStudioVerification(studio)
+                          : "Studio verification status is unavailable."}
+                    </p>
+                  </Card>
+
+                  <Card className="space-y-3 border-sky-500/30 bg-sky-500/5 p-4">
+                    <div className="flex items-center gap-2">
+                      <RefreshCw className="h-4 w-4 text-sky-400" />
+                      <p className="text-sm font-medium text-foreground">
+                        Project sync contract
+                      </p>
+                    </div>
+                    <p className="text-xs text-muted-foreground">
+                      Project-scoped snapshot state reported by the backend.
+                      This is separate from the live plugin connection and
+                      import receipt.
+                    </p>
+                    <dl className="grid gap-3 text-sm sm:grid-cols-2">
+                      <DataField
+                        fieldKey="contractSync"
+                        label="Contract sync"
+                        value={
+                          typeof studioSync?.lastSyncTimestamp === "number"
+                            ? new Date(
+                                studioSync.lastSyncTimestamp,
+                              ).toLocaleString()
+                            : "Never"
+                        }
+                      />
+                      <DataField
+                        fieldKey="snapshotVersion"
+                        label="Snapshot version"
+                        value={studioSync?.currentVersion ?? "unavailable"}
+                      />
+                      <DataField
+                        fieldKey="pendingContractChanges"
+                        label="Pending contract changes"
+                        value={String(studioSync?.pendingChanges ?? 0)}
+                      />
+                      <DataField
+                        fieldKey="syncConflicts"
+                        label="Sync conflicts"
+                        value={String(studioSync?.conflictCount ?? 0)}
+                      />
+                    </dl>
+                  </Card>
+                </Card>
               </div>
-              <p className="mt-2 text-sm text-muted-foreground">
-                {studio?.message ?? "Studio connection status is unavailable."}
-              </p>
-            </div>
-
-            <dl className="grid gap-3 text-sm">
-              <DataField
-                fieldKey="bridgeVersion"
-                label="Bridge version"
-                value={studio?.bridgeVersion ?? "unknown"}
-              />
-              <DataField
-                fieldKey="lastSync"
-                label="Last sync"
-                value={
-                  studio?.lastSyncAt
-                    ? new Date(studio.lastSyncAt).toLocaleString()
-                    : "Never"
-                }
-              />
-              <DataField
-                fieldKey="pendingChanges"
-                label="Pending changes"
-                value={String(studio?.pendingChanges ?? 0)}
-              />
-              <DataField
-                fieldKey="verifiedExecution"
-                label="Verified execution"
-                value={studio?.verifiedExecutionId ?? "Not verified"}
-              />
-              <DataField
-                fieldKey="verifiedArtifacts"
-                label="Verified artifacts"
-                value={
-                  studio?.verifiedArtifactCount === undefined
-                    ? "Not verified"
-                    : String(studio.verifiedArtifactCount)
-                }
-              />
-            </dl>
-
-            <Card
-              className={cn(
-                "space-y-1 p-4 text-xs",
-                studioVerificationCardClass(
-                  studio?.verificationStatus,
-                  studioVerificationIsStale,
-                ),
-              )}
-            >
-              <p className="font-medium text-foreground">
-                {studioVerificationTitle(
-                  studio?.verificationStatus,
-                  studioVerificationIsStale,
-                )}
-              </p>
-              <p className="text-muted-foreground">
-                {studioVerificationIsStale
-                  ? (readiness?.studioVerificationError ??
-                    "Studio verification belongs to an earlier generation execution.")
-                  : studio
-                    ? describeWorkspaceStudioVerification(studio)
-                    : "Studio verification status is unavailable."}
-              </p>
-            </Card>
-
-            <Card className="space-y-3 border-sky-500/30 bg-sky-500/5 p-4">
-              <div className="flex items-center gap-2">
-                <RefreshCw className="h-4 w-4 text-sky-400" />
-                <p className="text-sm font-medium text-foreground">
-                  Project sync contract
-                </p>
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Project-scoped snapshot state reported by the backend. This is
-                separate from the live plugin connection and import receipt.
-              </p>
-              <dl className="grid gap-3 text-sm sm:grid-cols-2">
-                <DataField
-                  fieldKey="contractSync"
-                  label="Contract sync"
-                  value={
-                    typeof studioSync?.lastSyncTimestamp === "number"
-                      ? new Date(studioSync.lastSyncTimestamp).toLocaleString()
-                      : "Never"
-                  }
-                />
-                <DataField
-                  fieldKey="snapshotVersion"
-                  label="Snapshot version"
-                  value={studioSync?.currentVersion ?? "unavailable"}
-                />
-                <DataField
-                  fieldKey="pendingContractChanges"
-                  label="Pending contract changes"
-                  value={String(studioSync?.pendingChanges ?? 0)}
-                />
-                <DataField
-                  fieldKey="syncConflicts"
-                  label="Sync conflicts"
-                  value={String(studioSync?.conflictCount ?? 0)}
-                />
-              </dl>
-            </Card>
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                disabled={workspaceRefreshing}
-                onClick={onRefresh}
-              >
-                Refresh status
-              </Button>
-              <Button
-                disabled={busy === "studio" || !canSyncWorkspaceStudio(studio)}
-                onClick={onSyncStudio}
-              >
-                Sync to Studio
-              </Button>
-            </div>
-          </Card>
+            </details>
+          </div>
         </div>
 
         <Card className="space-y-4 border-border/60 bg-card/50 p-5">
