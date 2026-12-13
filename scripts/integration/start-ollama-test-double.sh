@@ -34,12 +34,18 @@ nohup env PORT="$port" HOST=0.0.0.0 \
   >"$output_dir/ollama-test-double.log" 2>&1 &
 echo $! >"$output_dir/ollama-test-double.pid"
 
+pid="$(cat "$output_dir/ollama-test-double.pid")"
 for attempt in $(seq 1 15); do
   if curl --fail --silent "http://127.0.0.1:$port/api/tags" >/dev/null; then
+    # On success the process is left running for the caller to stop.
     echo "Ollama test double ready on port $port (commit $double_commit)"
     exit 0
   fi
   sleep 1
 done
+
+# Not ready in time: do not leave a late starter holding the port.
 cat "$output_dir/ollama-test-double.log" || true
+kill "$pid" 2>/dev/null || true
+wait "$pid" 2>/dev/null || true
 exit 1
