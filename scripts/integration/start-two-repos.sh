@@ -32,8 +32,15 @@ docker build \
   --tag "$backend_image" \
   "$INTEGRATION_BACKEND_DIR"
 
+bash "$INTEGRATION_FRONTEND_DIR/scripts/integration/start-ollama-test-double.sh" \
+  "$INTEGRATION_BACKEND_DIR" "$evidence_dir"
+trap 'kill "$(cat "$evidence_dir/ollama-test-double.pid" 2>/dev/null)" 2>/dev/null || true' EXIT
+
 docker run --detach \
   --name "$backend_container" \
+  --add-host host.docker.internal:host-gateway \
+  --env OLLAMA_URL=http://host.docker.internal:11435 \
+  --env OLLAMA_MODEL=test-double \
   --publish 5051:5000 \
   --env NODE_ENV=production \
   --env PORT=5000 \
