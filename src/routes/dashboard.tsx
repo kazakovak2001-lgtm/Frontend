@@ -6,13 +6,11 @@ import {
   Bot,
   Activity,
   PlusCircle,
-  ArrowRight,
   TrendingUp,
   type LucideIcon,
 } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
-import { StudioCapabilities } from "@/components/StudioCapabilities";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -130,54 +128,6 @@ function DashboardPage() {
           label="Registered agents"
           value={String(agentCount)}
         />
-      </div>
-
-      {/* Studio capabilities */}
-      <div className="mt-8">
-        <div className="mb-4 flex items-end justify-between">
-          <h2 className="font-display text-lg font-semibold">
-            Studio capabilities
-          </h2>
-          <span className="text-xs text-muted-foreground">Powered by AI</span>
-        </div>
-        <StudioCapabilities />
-      </div>
-
-      {/* Quick actions */}
-      <div className="mt-8 grid gap-4 sm:grid-cols-3">
-        {[
-          {
-            title: "New project",
-            desc: "Describe a game idea",
-            to: "/projects/new",
-            icon: PlusCircle,
-          },
-          {
-            title: "Browse projects",
-            desc: "Manage your games",
-            to: "/projects",
-            icon: FolderKanban,
-          },
-          {
-            title: "AI Agents",
-            desc: "See the pipeline",
-            to: "/agents",
-            icon: Bot,
-          },
-        ].map((a) => (
-          <Link key={a.to} to={a.to}>
-            <Card className="group flex items-center gap-4 border-border/60 bg-card/50 p-4 transition-all hover:-translate-y-1 hover:border-primary/40 hover:shadow-glow">
-              <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
-                <a.icon className="h-5 w-5" />
-              </div>
-              <div className="flex-1">
-                <p className="font-medium">{a.title}</p>
-                <p className="text-xs text-muted-foreground">{a.desc}</p>
-              </div>
-              <ArrowRight className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-1" />
-            </Card>
-          </Link>
-        ))}
       </div>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">

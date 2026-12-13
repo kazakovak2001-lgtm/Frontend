@@ -69,7 +69,7 @@ export function WorkspaceWorkflowRail({
   onStageChange: (stage: WorkspaceStage) => void;
 }) {
   return (
-    <nav aria-label="Project workflow" className="mb-6 min-w-0">
+    <nav aria-label="Project workflow" className="mb-4 min-w-0">
       <div className="grid min-w-0 gap-2 md:grid-cols-5">
         {STAGES.map((stage, index) => {
           const Icon = stage.icon;
@@ -81,19 +81,20 @@ export function WorkspaceWorkflowRail({
               key={stage.id}
               type="button"
               variant="ghost"
+              title={stage.description}
               aria-current={selected ? "step" : undefined}
               onClick={() => onStageChange(stage.id)}
               className={cn(
-                "h-auto min-h-24 min-w-0 justify-start overflow-hidden whitespace-normal rounded-xl border p-3 text-left md:min-h-20 xl:min-h-24",
+                "h-auto min-h-12 min-w-0 justify-start overflow-hidden whitespace-normal rounded-xl border px-3 py-2 text-left",
                 selected
                   ? "border-primary/50 bg-primary/10 shadow-sm"
                   : "border-border/60 bg-card/40 hover:bg-card/70",
               )}
             >
-              <span className="flex min-w-0 w-full items-start gap-2.5">
+              <span className="flex min-w-0 w-full items-center gap-2.5">
                 <span
                   className={cn(
-                    "flex h-9 w-9 shrink-0 items-center justify-center rounded-lg border",
+                    "flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border",
                     selected
                       ? "border-primary/40 bg-primary/15 text-primary"
                       : "border-border/60 bg-background/60 text-muted-foreground",
@@ -107,9 +108,6 @@ export function WorkspaceWorkflowRail({
                       {index + 1}. {stage.label}
                     </span>
                     <StageStatusBadge status={status} />
-                  </span>
-                  <span className="mt-1 block whitespace-normal break-words text-xs font-normal leading-relaxed text-muted-foreground md:hidden xl:block">
-                    {stage.description}
                   </span>
                 </span>
               </span>

@@ -16,6 +16,17 @@ import {
 import { StatusBadge } from "@/components/StatusBadge";
 import { EmptyState } from "@/components/EmptyState";
 import { PageLoader } from "@/components/PageLoader";
+import { ChatPanel } from "@/components/chat/ChatPanel";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
 import { WorkspaceContextRail } from "@/components/workspace/WorkspaceContextRail";
 import {
@@ -76,6 +87,7 @@ function ProjectWorkspacePage() {
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [busy, setBusy] = useState<string>();
+  const [deleteOpen, setDeleteOpen] = useState(false);
   const [realtimeWaitElapsed, setRealtimeWaitElapsed] = useState(false);
   const pendingStartRef = useRef<string | undefined>(undefined);
   const activeRun = runs[projectId];
@@ -337,13 +349,7 @@ function ProjectWorkspacePage() {
   };
 
   const removeProject = async () => {
-    if (
-      !window.confirm(
-        `Delete “${project.name}”? This removes the project from the workspace.`,
-      )
-    ) {
-      return;
-    }
+    setDeleteOpen(false);
     setBusy("delete");
     try {
       await deleteProject(project.id);
@@ -480,7 +486,7 @@ function ProjectWorkspacePage() {
         </div>
       </div>
 
-      {(workspaceError || workspaceData?.degradedSources.length) && (
+      {(workspaceError || (workspaceData?.degradedSources.length ?? 0) > 0) && (
         <Card className="mb-6 border-warning/30 bg-warning/5 p-4 text-sm">
           <p className="font-medium text-warning">Workspace data is degraded</p>
           <p className="mt-1 text-muted-foreground">
@@ -495,7 +501,7 @@ function ProjectWorkspacePage() {
         onStageChange={(nextStage) => void selectStage(nextStage)}
       />
 
-      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_300px]">
+      <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <main className="min-w-0">
           <WorkspaceStageCanvas
             activeStage={activeStage}
@@ -518,27 +524,51 @@ function ProjectWorkspacePage() {
             onSyncStudio={() => void syncStudio()}
             onRefresh={() => void refreshWorkspace()}
             onSaveSettings={() => void saveSettings()}
-            onRemoveProject={() => void removeProject()}
+            onRemoveProject={() => setDeleteOpen(true)}
             activeWindow={creationWindow ?? "concept"}
             onWindowChange={(next) => void selectWindow(next)}
             onSaveDesign={saveDesign}
           />
         </main>
 
-        <WorkspaceContextRail
-          activeStage={activeStage}
-          projectStatus={project.status}
-          runStatus={activeRun?.status}
-          progress={progress}
-          currentStep={realtime.snapshot.currentStep}
-          realtimeConnected={realtime.snapshot.connected}
-          workspace={workspaceData}
-          recentActivity={realtime.logs}
-          refreshing={workspaceRefreshing}
-          onRefresh={() => void refreshWorkspace()}
-          onStageChange={(nextStage) => void selectStage(nextStage)}
-        />
+        <aside className="min-w-0 space-y-6">
+          {activeStage !== "define" && <ChatPanel project={project} />}
+          <WorkspaceContextRail
+            activeStage={activeStage}
+            projectStatus={project.status}
+            runStatus={activeRun?.status}
+            progress={progress}
+            currentStep={realtime.snapshot.currentStep}
+            realtimeConnected={realtime.snapshot.connected}
+            workspace={workspaceData}
+            recentActivity={realtime.logs}
+            refreshing={workspaceRefreshing}
+            onRefresh={() => void refreshWorkspace()}
+            onStageChange={(nextStage) => void selectStage(nextStage)}
+          />
+        </aside>
       </div>
+
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete “{project.name}”?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This removes the project from the workspace, including its
+              generation history and chat. This cannot be undone.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              onClick={() => void removeProject()}
+            >
+              Delete project
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AppLayout>
   );
 }
