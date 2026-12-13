@@ -1,4 +1,4 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   ArrowRight,
   Sparkles,
@@ -21,7 +21,8 @@ import {
 } from "@/components/ui/accordion";
 import { Badge } from "@/components/ui/badge";
 import { Logo } from "@/components/Logo";
-import { StudioCapabilities } from "@/components/StudioCapabilities";
+import { PromptStarter } from "@/components/PromptStarter";
+import { savePromptDraft } from "@/lib/promptDraft";
 import { APP_NAME } from "@/constants";
 import heroPreview from "@/assets/hero-preview.jpg";
 import { cn } from "@/lib/utils";
@@ -208,6 +209,7 @@ function LandingHeader() {
 }
 
 function LandingPage() {
+  const navigate = useNavigate();
   return (
     <div className="min-h-screen bg-background">
       <LandingHeader />
@@ -232,24 +234,20 @@ function LandingPage() {
             designs, builds and ships it. From “Mining Simulator with pets and
             rebirths” to a playable game.
           </p>
-          <div className="mt-8 flex flex-col items-center justify-center gap-3 animate-fade-in sm:flex-row">
-            <Button
-              asChild
-              size="lg"
-              className="bg-gradient-primary text-primary-foreground shadow-glow"
-            >
-              <Link to="/register">
-                Start building <ArrowRight className="ml-1 h-4 w-4" />
+          <div className="mx-auto mt-8 max-w-2xl animate-fade-in">
+            <PromptStarter
+              submitLabel="Start building"
+              onSubmit={(prompt) => {
+                savePromptDraft(prompt);
+                void navigate({ to: "/register" });
+              }}
+            />
+            <p className="mt-4 text-sm text-muted-foreground">
+              Already have an account?{" "}
+              <Link to="/login" className="text-primary hover:underline">
+                Log in
               </Link>
-            </Button>
-            <Button
-              asChild
-              size="lg"
-              variant="outline"
-              className="border-border/60"
-            >
-              <Link to="/login">View dashboard demo</Link>
-            </Button>
+            </p>
           </div>
 
           {/* App preview */}
@@ -264,11 +262,6 @@ function LandingPage() {
                 className="w-full"
               />
             </div>
-          </div>
-
-          {/* Studio capabilities */}
-          <div className="mx-auto mt-14 max-w-6xl text-left">
-            <StudioCapabilities />
           </div>
         </div>
       </section>

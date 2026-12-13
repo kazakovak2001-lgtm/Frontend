@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from "react";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import {
   FolderKanban,
   Rocket,
@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
+import { PromptStarter } from "@/components/PromptStarter";
+import { clearPromptDraft, readPromptDraft } from "@/lib/promptDraft";
 import { ProjectCard } from "@/components/projects/ProjectCard";
 import { Card } from "@/components/ui/card";
 import { Button } from "@/components/ui/button";
@@ -58,6 +60,8 @@ function DashboardPage() {
   const { projects, duplicateProject, deleteProject } = useProjects();
   const { user } = useAuth();
   const [agentCount, setAgentCount] = useState(0);
+  const navigate = useNavigate();
+  const [draft] = useState(readPromptDraft);
 
   useEffect(() => {
     backendApi.workspace
@@ -129,6 +133,24 @@ function DashboardPage() {
           value={String(agentCount)}
         />
       </div>
+
+      <section className="mt-8" aria-labelledby="quick-start-title">
+        <h2
+          id="quick-start-title"
+          className="mb-3 font-display text-lg font-semibold"
+        >
+          Quick start
+        </h2>
+        <PromptStarter
+          initialValue={draft}
+          compact
+          submitLabel="Continue"
+          onSubmit={(prompt) => {
+            clearPromptDraft();
+            void navigate({ to: "/projects/new", search: { prompt } });
+          }}
+        />
+      </section>
 
       <div className="mt-8 grid gap-6 lg:grid-cols-3">
         {/* Recent projects */}
