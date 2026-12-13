@@ -2,12 +2,37 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { StatusBadge } from "@/components/StatusBadge";
 import { cn } from "@/lib/utils";
-import { Bot } from "lucide-react";
+import {
+  Bot,
+  Brain,
+  Code2,
+  Map as MapIcon,
+  ShieldCheck,
+  Wand2,
+  type LucideIcon,
+} from "lucide-react";
 import type { Agent } from "@/types";
 import { AGENT_ICONS } from "@/constants";
 
+const ROLE_ICONS: ReadonlyArray<readonly [RegExp, LucideIcon]> = [
+  [/plan|architect/i, Brain],
+  [/world|map|level|environment/i, MapIcon],
+  [/lua|code|script|engineer|develop/i, Code2],
+  [/qa|test|secur|valid|review/i, ShieldCheck],
+  [/asset|art|character|ui|design|creat/i, Wand2],
+];
+
+function resolveIcon(agent: Agent): LucideIcon {
+  const explicit = AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] as
+    | LucideIcon
+    | undefined;
+  if (explicit && explicit !== Bot) return explicit;
+  const text = `${agent.name} ${agent.role}`;
+  return ROLE_ICONS.find(([pattern]) => pattern.test(text))?.[1] ?? Bot;
+}
+
 export function AgentCard({ agent }: { agent: Agent & { errors?: string[] } }) {
-  const Icon = AGENT_ICONS[agent.icon as keyof typeof AGENT_ICONS] ?? Bot;
+  const Icon = resolveIcon(agent);
   const hasProgress = typeof agent.progress === "number";
 
   return (
