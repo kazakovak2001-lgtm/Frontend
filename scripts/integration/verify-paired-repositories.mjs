@@ -145,6 +145,25 @@ try {
   );
 }
 
+// Optional exact backend commit used for clean-clone checkouts. It must be a
+// later commit than the pin (the pin cannot be named by its own inventory).
+const backendCheckoutSha = manifest.backend?.checkoutSha;
+if (backendCheckoutSha !== undefined) {
+  assertSha(backendCheckoutSha, "manifest.backend.checkoutSha");
+  try {
+    git(backendRoot, "cat-file", "-e", `${backendCheckoutSha}^{commit}`);
+    execFileSync(
+      "git",
+      ["merge-base", "--is-ancestor", pinnedBackendSha, backendCheckoutSha],
+      { cwd: backendRoot, stdio: "pipe" },
+    );
+  } catch {
+    fail(
+      `Backend checkout commit ${backendCheckoutSha} must exist and descend from the pin ${pinnedBackendSha}`,
+    );
+  }
+}
+
 const actualFrontendSha = git(frontendRoot, "rev-parse", "HEAD");
 const actualBackendSha = git(backendRoot, "rev-parse", "HEAD");
 
