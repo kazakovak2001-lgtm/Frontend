@@ -19,6 +19,7 @@ import {
 import type { GameCreationWindow } from "@/components/workspace/gameCreationWindow";
 import { WorkspaceAgentPipeline } from "@/components/workspace/WorkspaceAgentPipeline";
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
+import { StudioDeliveryChecklist } from "@/components/workspace/StudioDeliveryChecklist";
 import { WorkspaceRepairPanel } from "@/components/workspace/WorkspaceRepairPanel";
 import { WorkspaceRunSummary } from "@/components/workspace/WorkspaceRunSummary";
 import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
@@ -414,44 +415,12 @@ export function WorkspaceStageCanvas({
               </p>
             </Card>
 
-            <ol className="space-y-2 text-sm" aria-label="Delivery checklist">
-              {[
-                [
-                  "Plugin connected",
-                  studio?.status === "connected" ||
-                    studio?.status === "syncing",
-                ],
-                [
-                  "Snapshot synced",
-                  typeof studioSync?.lastSyncTimestamp === "number" &&
-                    (studioSync?.pendingChanges ?? 0) === 0,
-                ],
-                [
-                  "Verified in Studio",
-                  studio?.verificationStatus === "verified" &&
-                    !studioVerificationIsStale,
-                ],
-              ].map(([label, ok], index) => (
-                <li
-                  key={String(label)}
-                  className="flex items-center gap-3 rounded-lg border border-border/60 bg-background/40 px-3 py-2"
-                >
-                  <span
-                    className={cn(
-                      "flex h-5 w-5 items-center justify-center rounded-full text-[10px] font-bold",
-                      ok
-                        ? "bg-success/20 text-success"
-                        : "bg-muted text-muted-foreground",
-                    )}
-                  >
-                    {ok ? "✓" : index + 1}
-                  </span>
-                  <span className={ok ? "" : "text-muted-foreground"}>
-                    {label}
-                  </span>
-                </li>
-              ))}
-            </ol>
+            <StudioDeliveryChecklist
+              studio={studio}
+              sync={studioSync}
+              stale={studioVerificationIsStale}
+              staleReason={readiness?.studioVerificationError}
+            />
 
             <details className="group rounded-lg border border-border/60 bg-background/30">
               <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-muted-foreground">
