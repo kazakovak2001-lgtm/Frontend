@@ -22,6 +22,11 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { cn } from "@/lib/utils";
+import {
+  clearPromptDraft,
+  normalizePrompt,
+  readPromptDraft,
+} from "@/lib/promptDraft";
 import { useProjects } from "@/contexts/ProjectsContext";
 import {
   GAME_TYPES,
@@ -36,6 +41,10 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { backendApi } from "@/services/backendApi";
 
 export const Route = createFileRoute("/projects/new")({
+  validateSearch: (search: Record<string, unknown>): { prompt?: string } => {
+    const prompt = normalizePrompt(search.prompt);
+    return prompt ? { prompt } : {};
+  },
   head: () => ({ meta: [{ title: "New Project — Roblox AI Studio" }] }),
   component: NewProjectPage,
 });
@@ -53,7 +62,10 @@ function NewProjectPage() {
 
   const [name, setName] = useState("");
   const [gameType, setGameType] = useState<string>(GAME_TYPES[0]);
-  const [description, setDescription] = useState("");
+  const { prompt: promptParam } = Route.useSearch();
+  const [description, setDescription] = useState(
+    () => promptParam ?? readPromptDraft(),
+  );
   const [genre, setGenre] = useState<GameGenre>("Simulator");
   const [difficulty, setDifficulty] = useState<Difficulty>("Medium");
   const [players, setPlayers] = useState<string>(PLAYER_COUNTS[2]);
@@ -78,6 +90,7 @@ function NewProjectPage() {
         players,
         targetAudience: audience,
       });
+      clearPromptDraft();
       const startedAt = new Date().toISOString();
       setRun({
         projectId: project.id,
