@@ -37,6 +37,9 @@ jobs:
           backend_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync('orchestration-source/config/integration/paired-release.json','utf8')); process.stdout.write(pair.backend.candidateSha)")"
           [[ "$backend_sha" =~ ^[0-9a-f]{40}$ ]]
           echo "backend_sha=$backend_sha" >> "$GITHUB_OUTPUT"
+          checkout_sha="$(node -e "const fs=require('node:fs'); const pair=JSON.parse(fs.readFileSync('orchestration-source/config/integration/paired-release.json','utf8')); process.stdout.write(pair.backend.checkoutSha ?? pair.backend.candidateSha)")"
+          [[ "$checkout_sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "backend_ref=$checkout_sha" >> "$GITHUB_OUTPUT"
           echo "BACKEND_SHA=$backend_sha" >> "$GITHUB_ENV"
 
       - uses: actions/setup-node@v4
@@ -46,6 +49,8 @@ jobs:
       - name: Bootstrap exact clean clones
         env:
           INTEGRATION_FRONTEND_REF: ${{ env.FRONTEND_SHA }}
+          INTEGRATION_BACKEND_SHA: ${{ steps.pair.outputs.backend_sha }}
+          INTEGRATION_BACKEND_REF: ${{ steps.pair.outputs.backend_ref }}
         run: bash orchestration-source/scripts/integration/bootstrap-two-repos.sh "$WORKSPACE"
 
       - name: Start both repositories and run protected contract

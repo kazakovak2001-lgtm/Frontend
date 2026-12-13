@@ -20,8 +20,7 @@ backend_health="$evidence_dir/backend-health.json"
 frontend_health="$evidence_dir/frontend-health.json"
 
 mkdir -p "$evidence_dir"
-# Caller SHA expectations must equal the manifest pins, not the checkouts'
-# HEADs, so the verifier is run without the exported actual SHAs.
+# integration.env holds HEAD SHAs; the verifier expects manifest pins or nothing.
 env -u INTEGRATION_FRONTEND_SHA -u INTEGRATION_BACKEND_SHA \
   node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
 
@@ -29,13 +28,27 @@ env -u INTEGRATION_FRONTEND_SHA -u INTEGRATION_BACKEND_SHA \
 # chat and concept routes without one. There is no real model here, so use the
 # backend repository's Ollama protocol test double. It proves the HTTP contract
 # and persistence plumbing only, not generated content quality.
+#
+# The double is a test fixture, not part of the product under test. The pinned
+# checkout may predate it, so take the script from the trusted release branch
+# tip; the product stays the exact pinned commit.
 ollama_double_port=11435
+ollama_double="$evidence_dir/ollama-test-double.mjs"
 ollama_double_log="$evidence_dir/ollama-test-double.log"
+ollama_args=()
 if [[ -f "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" ]]; then
-  pkill -f "scripts/ci/ollama-test-double.mjs" >/dev/null 2>&1 || true
+  cp "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" "$ollama_double"
+elif git -C "$INTEGRATION_BACKEND_DIR" fetch --no-tags origin release/cutover-1e-candidate >/dev/null 2>&1 && \
+  git -C "$INTEGRATION_BACKEND_DIR" show FETCH_HEAD:scripts/ci/ollama-test-double.mjs >"$ollama_double" 2>/dev/null; then
+  :
+else
+  echo "Ollama test double unavailable; the contract needs a real Ollama" >&2
+  rm -f "$ollama_double"
+fi
+if [[ -s "$ollama_double" ]]; then
+  pkill -f "ollama-test-double.mjs" >/dev/null 2>&1 || true
   nohup env PORT="$ollama_double_port" HOST=0.0.0.0 \
-    node "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" \
-    >"$ollama_double_log" 2>&1 &
+    node "$ollama_double" >"$ollama_double_log" 2>&1 &
   for attempt in $(seq 1 15); do
     if curl --fail --silent "http://127.0.0.1:$ollama_double_port/api/tags" >/dev/null; then
       break
@@ -51,8 +64,6 @@ if [[ -f "$INTEGRATION_BACKEND_DIR/scripts/ci/ollama-test-double.mjs" ]]; then
     --env "OLLAMA_URL=http://host.docker.internal:$ollama_double_port"
     --env OLLAMA_MODEL=test-double
   )
-else
-  ollama_args=()
 fi
 
 docker rm --force "$frontend_container" "$backend_container" >/dev/null 2>&1 || true

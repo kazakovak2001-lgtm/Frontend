@@ -6,7 +6,7 @@ docker rm --force \
   roblox-ai-studio-backend-integration-1a \
   >/dev/null 2>&1 || true
 
-pkill -f "scripts/ci/ollama-test-double.mjs" >/dev/null 2>&1 || true
+pkill -f "ollama-test-double.mjs" >/dev/null 2>&1 || true
 
 rm -f \
   /tmp/integration-1a-backend-health.json \
