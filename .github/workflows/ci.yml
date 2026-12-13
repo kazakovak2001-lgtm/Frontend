@@ -256,9 +256,14 @@ jobs:
             --label "org.opencontainers.image.revision=$INT201_BACKEND_SHA" \
             --tag roblox-ai-studio-backend:int-201 \
             backend-source
+      - name: Start Ollama protocol test double
+        run: bash scripts/integration/start-ollama-test-double.sh backend-source artifacts/int-201
       - name: Start production backend
         run: |
           docker run --detach \
+            --add-host host.docker.internal:host-gateway \
+            --env OLLAMA_URL=http://host.docker.internal:11435 \
+            --env OLLAMA_MODEL=test-double \
             --name roblox-ai-studio-backend-int-201 \
             --publish 5051:5000 \
             --env NODE_ENV=production \

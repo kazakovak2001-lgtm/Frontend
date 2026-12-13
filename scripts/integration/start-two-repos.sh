@@ -20,7 +20,9 @@ backend_health="$evidence_dir/backend-health.json"
 frontend_health="$evidence_dir/frontend-health.json"
 
 mkdir -p "$evidence_dir"
-node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
+# integration.env holds HEAD SHAs; the verifier expects manifest pins or nothing.
+env -u INTEGRATION_FRONTEND_SHA -u INTEGRATION_BACKEND_SHA \
+  node "$INTEGRATION_FRONTEND_DIR/scripts/integration/verify-paired-repositories.mjs"
 
 docker rm --force "$frontend_container" "$backend_container" >/dev/null 2>&1 || true
 
@@ -30,8 +32,24 @@ docker build \
   --tag "$backend_image" \
   "$INTEGRATION_BACKEND_DIR"
 
+bash "$INTEGRATION_FRONTEND_DIR/scripts/integration/start-ollama-test-double.sh" \
+  "$INTEGRATION_BACKEND_DIR" "$evidence_dir"
+# The double must outlive this launcher: the backend container keeps pointing at
+# it for later checks. stop-two-repos.sh stops it. It is only reclaimed here when
+# startup fails, so a partial pair does not leave it holding port 11435.
+startup_complete=0
+cleanup_failed_startup() {
+  if [[ "$startup_complete" -ne 1 ]]; then
+    kill "$(cat "$evidence_dir/ollama-test-double.pid" 2>/dev/null)" 2>/dev/null || true
+  fi
+}
+trap cleanup_failed_startup EXIT
+
 docker run --detach \
   --name "$backend_container" \
+  --add-host host.docker.internal:host-gateway \
+  --env OLLAMA_URL=http://host.docker.internal:11435 \
+  --env OLLAMA_MODEL=test-double \
   --publish 5051:5000 \
   --env NODE_ENV=production \
   --env PORT=5000 \
@@ -97,4 +115,5 @@ E2E_FRONTEND_ORIGIN="$frontend_origin" \
 E2E_EVIDENCE_PATH="$evidence_dir/contract.json" \
   npm --prefix "$INTEGRATION_FRONTEND_DIR" run test:e2e:integration
 
+startup_complete=1
 printf 'Frontend: %s\nBackend: %s\n' "$frontend_origin" "$socket_url"
