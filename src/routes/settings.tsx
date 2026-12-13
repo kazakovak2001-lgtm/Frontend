@@ -332,9 +332,10 @@ function SettingsPage() {
           <AlertDialogHeader>
             <AlertDialogTitle>Delete your account?</AlertDialogTitle>
             <AlertDialogDescription>
-              This action is irreversible. All your projects, data, and API keys
-              will be permanently deleted. To confirm, type "DELETE-MY-ACCOUNT"
-              below.
+              This action is irreversible. Your account, sign-in credentials,
+              sessions, and API keys will be permanently deleted. Projects you
+              created are not deleted by this action. To confirm, type
+              "DELETE-MY-ACCOUNT" below.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <div className="space-y-4">
