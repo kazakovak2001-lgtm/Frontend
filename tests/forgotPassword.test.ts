@@ -129,8 +129,13 @@ test("forgotPassword sends POST request with email in body", async () => {
   const { backendApi } = await loadBackendApi("post-request");
   await backendApi.auth.forgotPassword("user@example.com");
 
-  const passwordCall = calls.find((c) => c.url.endsWith("/platform/auth/forgot-password"));
-  assert.ok(passwordCall, "forgotPassword should make a request to the correct endpoint");
+  const passwordCall = calls.find((c) =>
+    c.url.endsWith("/platform/auth/forgot-password"),
+  );
+  assert.ok(
+    passwordCall,
+    "forgotPassword should make a request to the correct endpoint",
+  );
   assert.equal(passwordCall.init?.method, "POST");
   const body = JSON.parse(passwordCall.init?.body as string);
   assert.equal(body.email, "user@example.com");
@@ -164,10 +169,7 @@ test("forgotPassword handles validation error for missing email", async () => {
     const url = String(input);
 
     if (url.endsWith("/platform/auth/forgot-password")) {
-      return jsonResponse(
-        { success: false, error: "email required" },
-        400,
-      );
+      return jsonResponse({ success: false, error: "email required" }, 400);
     }
 
     throw new Error(`Unexpected request: ${url}`);
@@ -187,13 +189,16 @@ test("forgotPassword accepts 202 response for forgot password request", async ()
     const url = String(input);
 
     if (url.endsWith("/platform/auth/forgot-password")) {
-      return jsonResponse({
-        success: true,
-        data: {
-          accepted: true,
-          deliveryConfigured: false,
+      return jsonResponse(
+        {
+          success: true,
+          data: {
+            accepted: true,
+            deliveryConfigured: false,
+          },
         },
-      }, 202);
+        202,
+      );
     }
 
     throw new Error(`Unexpected request: ${url}`);

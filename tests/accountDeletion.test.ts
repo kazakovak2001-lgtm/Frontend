@@ -37,7 +37,10 @@ async function loadBackendApi(caseName: string) {
     ) => Error & { status: number };
     backendApi: {
       users: {
-        delete: (id: string, confirmationCode: string) => Promise<{ deleted: boolean; apiKeysRevoked: number }>;
+        delete: (
+          id: string,
+          confirmationCode: string,
+        ) => Promise<{ deleted: boolean; apiKeysRevoked: number }>;
       };
     };
   }>;
@@ -68,10 +71,18 @@ test("users.delete sends DELETE request with confirmationCode", async () => {
   };
 
   const { backendApi } = await loadBackendApi("delete-request");
-  const result = await backendApi.users.delete("test-user-id", "DELETE-MY-ACCOUNT");
+  const result = await backendApi.users.delete(
+    "test-user-id",
+    "DELETE-MY-ACCOUNT",
+  );
 
-  const deleteCall = calls.find((c) => c.url.endsWith("/platform/users/test-user-id"));
-  assert.ok(deleteCall, "users.delete should make a request to the correct endpoint");
+  const deleteCall = calls.find((c) =>
+    c.url.endsWith("/platform/users/test-user-id"),
+  );
+  assert.ok(
+    deleteCall,
+    "users.delete should make a request to the correct endpoint",
+  );
   assert.equal(deleteCall.init?.method, "DELETE");
   const body = JSON.parse(deleteCall.init?.body as string);
   assert.equal(body.confirmationCode, "DELETE-MY-ACCOUNT");
@@ -84,10 +95,7 @@ test("users.delete handles server error gracefully", async () => {
     const url = String(input);
 
     if (url.endsWith("/platform/users/test-user-id")) {
-      return jsonResponse(
-        { success: false, error: "User not found" },
-        404,
-      );
+      return jsonResponse({ success: false, error: "User not found" }, 404);
     }
 
     throw new Error(`Unexpected request: ${url}`);
@@ -108,7 +116,10 @@ test("users.delete handles validation error for missing confirmation code", asyn
 
     if (url.endsWith("/platform/users/test-user-id")) {
       return jsonResponse(
-        { success: false, error: "Confirmation code required for account deletion" },
+        {
+          success: false,
+          error: "Confirmation code required for account deletion",
+        },
         400,
       );
     }
@@ -116,7 +127,9 @@ test("users.delete handles validation error for missing confirmation code", asyn
     throw new Error(`Unexpected request: ${url}`);
   };
 
-  const { backendApi, BackendApiError } = await loadBackendApi("missing-confirmation");
+  const { backendApi, BackendApiError } = await loadBackendApi(
+    "missing-confirmation",
+  );
 
   await assert.rejects(
     () => backendApi.users.delete("test-user-id", ""),
@@ -131,7 +144,11 @@ test("users.delete handles invalid confirmation code", async () => {
 
     if (url.endsWith("/platform/users/test-user-id")) {
       return jsonResponse(
-        { success: false, error: "Invalid confirmation code. Type 'DELETE-MY-ACCOUNT' to confirm." },
+        {
+          success: false,
+          error:
+            "Invalid confirmation code. Type 'DELETE-MY-ACCOUNT' to confirm.",
+        },
         400,
       );
     }
@@ -139,7 +156,9 @@ test("users.delete handles invalid confirmation code", async () => {
     throw new Error(`Unexpected request: ${url}`);
   };
 
-  const { backendApi, BackendApiError } = await loadBackendApi("invalid-confirmation");
+  const { backendApi, BackendApiError } = await loadBackendApi(
+    "invalid-confirmation",
+  );
 
   await assert.rejects(
     () => backendApi.users.delete("test-user-id", "WRONG-CODE"),
