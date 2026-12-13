@@ -232,8 +232,10 @@ async function inspectViewport(browserInstance, testCase) {
       .getByText(testCase.expectedToolHeading, { exact: true })
       .waitFor();
     if (testCase.stage === "integrate") {
+      // The delivery checklist is the primary Studio surface; the bridge
+      // details that carry "Generated artifacts verified" are collapsed.
       await page
-        .getByText("Generated artifacts verified", { exact: true })
+        .getByText("Build verified in Roblox Studio", { exact: true })
         .waitFor();
     }
     await page.addStyleTag({
