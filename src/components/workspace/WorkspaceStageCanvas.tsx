@@ -7,6 +7,7 @@ import {
   Settings2,
 } from "lucide-react";
 import { AgentCard } from "@/components/agents/AgentCard";
+import { WorkspaceModuleResult } from "@/components/workspace/WorkspaceModuleResult";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
 import { EmptyState } from "@/components/EmptyState";
@@ -370,9 +371,7 @@ export function WorkspaceStageCanvas({
               </div>
             </div>
             {manifest ? (
-              <pre className="max-h-[55vh] overflow-auto rounded-xl bg-background/70 p-4 font-mono text-xs text-muted-foreground">
-                {JSON.stringify(manifest, null, 2)}
-              </pre>
+              <WorkspaceModuleResult data={manifest} />
             ) : (
               <p className="rounded-xl border border-dashed border-border/60 p-8 text-center text-sm text-muted-foreground">
                 Generate the project, then refresh its backend manifest.

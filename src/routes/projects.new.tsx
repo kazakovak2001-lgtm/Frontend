@@ -15,6 +15,13 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
+import { cn } from "@/lib/utils";
 import { useProjects } from "@/contexts/ProjectsContext";
 import {
   GAME_TYPES,
@@ -33,6 +40,12 @@ export const Route = createFileRoute("/projects/new")({
   component: NewProjectPage,
 });
 
+function deriveProjectName(prompt: string, genre: GameGenre): string {
+  const words = prompt.trim().split(/\s+/).slice(0, 5).join(" ");
+  const base = words.length > 40 ? words.slice(0, 40).trimEnd() : words;
+  return base || `New ${genre}`;
+}
+
 function NewProjectPage() {
   const { createProject } = useProjects();
   const { setRun } = useWorkspace();
@@ -49,14 +62,15 @@ function NewProjectPage() {
 
   const onSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!name.trim() || !description.trim()) {
-      toast.error("Please add a project name and description.");
+    if (!description.trim()) {
+      toast.error("Describe your game first.");
       return;
     }
+    const projectName = name.trim() || deriveProjectName(description, genre);
     setLoading(true);
     try {
       const project = await createProject({
-        name: name.trim(),
+        name: projectName,
         gameType,
         description: description.trim(),
         genre,
@@ -117,56 +131,13 @@ function NewProjectPage() {
         <form onSubmit={onSubmit} className="lg:col-span-2">
           <Card className="space-y-5 border-border/60 bg-card/50 p-6">
             <div className="space-y-1.5">
-              <Label htmlFor="name">Project name</Label>
-              <Input
-                id="name"
-                placeholder="e.g. Mining Simulator"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
-              />
-            </div>
-
-            <div className="grid gap-5 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label>Game type</Label>
-                <Select value={gameType} onValueChange={setGameType}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GAME_TYPES.map((t) => (
-                      <SelectItem key={t} value={t}>
-                        {t}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Genre</Label>
-                <Select
-                  value={genre}
-                  onValueChange={(v) => setGenre(v as GameGenre)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {GENRES.map((g) => (
-                      <SelectItem key={g} value={g}>
-                        {g}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-            </div>
-
-            <div className="space-y-1.5">
-              <Label htmlFor="description">Description</Label>
+              <Label htmlFor="description">
+                What game do you want to build?
+              </Label>
               <Textarea
                 id="description"
-                rows={5}
+                rows={6}
+                autoFocus
                 placeholder="Create a Roblox Mining Simulator with pets and rebirths…"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
@@ -178,56 +149,116 @@ function NewProjectPage() {
               </p>
             </div>
 
-            <div className="grid gap-5 sm:grid-cols-3">
-              <div className="space-y-1.5">
-                <Label>Difficulty</Label>
-                <Select
-                  value={difficulty}
-                  onValueChange={(v) => setDifficulty(v as Difficulty)}
-                >
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {DIFFICULTIES.map((d) => (
-                      <SelectItem key={d} value={d}>
-                        {d}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Players</Label>
-                <Select value={players} onValueChange={setPlayers}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {PLAYER_COUNTS.map((p) => (
-                      <SelectItem key={p} value={p}>
-                        {p}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-1.5">
-                <Label>Target audience</Label>
-                <Select value={audience} onValueChange={setAudience}>
-                  <SelectTrigger>
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {TARGET_AUDIENCES.map((a) => (
-                      <SelectItem key={a} value={a}>
-                        {a}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+            <div className="space-y-2">
+              <Label id="genre-label">Genre</Label>
+              <div
+                role="radiogroup"
+                aria-labelledby="genre-label"
+                className="grid grid-cols-2 gap-2 sm:grid-cols-3"
+              >
+                {GENRES.map((g) => (
+                  <button
+                    key={g}
+                    type="button"
+                    role="radio"
+                    aria-checked={genre === g}
+                    onClick={() => setGenre(g)}
+                    className={cn(
+                      "rounded-xl border px-3 py-2.5 text-sm font-medium transition-colors",
+                      genre === g
+                        ? "border-primary/60 bg-primary/10 text-primary"
+                        : "border-border/60 bg-background/40 text-muted-foreground hover:bg-card/70",
+                    )}
+                  >
+                    {g}
+                  </button>
+                ))}
               </div>
             </div>
+
+            <Accordion type="single" collapsible>
+              <AccordionItem value="advanced" className="border-border/60">
+                <AccordionTrigger className="text-sm">
+                  Advanced options
+                </AccordionTrigger>
+                <AccordionContent className="space-y-5 pt-2">
+                  <div className="space-y-1.5">
+                    <Label htmlFor="name">Project name</Label>
+                    <Input
+                      id="name"
+                      placeholder="Leave empty to derive it from your prompt"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                    />
+                  </div>
+                  <div className="grid gap-5 sm:grid-cols-2">
+                    <div className="space-y-1.5">
+                      <Label>Game type</Label>
+                      <Select value={gameType} onValueChange={setGameType}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {GAME_TYPES.map((t) => (
+                            <SelectItem key={t} value={t}>
+                              {t}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Difficulty</Label>
+                      <Select
+                        value={difficulty}
+                        onValueChange={(v) => setDifficulty(v as Difficulty)}
+                      >
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {DIFFICULTIES.map((d) => (
+                            <SelectItem key={d} value={d}>
+                              {d}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Players</Label>
+                      <Select value={players} onValueChange={setPlayers}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {PLAYER_COUNTS.map((p) => (
+                            <SelectItem key={p} value={p}>
+                              {p}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label>Target audience</Label>
+                      <Select value={audience} onValueChange={setAudience}>
+                        <SelectTrigger>
+                          <SelectValue />
+                        </SelectTrigger>
+                        <SelectContent>
+                          {TARGET_AUDIENCES.map((a) => (
+                            <SelectItem key={a} value={a}>
+                              {a}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </div>
+                  </div>
+                </AccordionContent>
+              </AccordionItem>
+            </Accordion>
 
             <Button
               type="submit"

@@ -1,16 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  User2,
-  Bell,
-  KeyRound,
-  CreditCard,
-  Palette,
-  Lock,
-  Shield,
-  Trash2,
-  AlertCircle,
-} from "lucide-react";
+import { User2, Palette, Shield, Trash2, AlertCircle } from "lucide-react";
 import { AppLayout } from "@/layouts/AppLayout";
 import { PageHeader } from "@/components/PageHeader";
 import { Card } from "@/components/ui/card";
@@ -124,21 +114,9 @@ function SettingsPage() {
               <User2 className="mr-1.5 h-4 w-4" />
               Profile
             </TabsTrigger>
-            <TabsTrigger value="appearance">
+            <TabsTrigger value="preferences">
               <Palette className="mr-1.5 h-4 w-4" />
-              Appearance
-            </TabsTrigger>
-            <TabsTrigger value="notifications">
-              <Bell className="mr-1.5 h-4 w-4" />
-              Notifications
-            </TabsTrigger>
-            <TabsTrigger value="api">
-              <KeyRound className="mr-1.5 h-4 w-4" />
-              API Keys
-            </TabsTrigger>
-            <TabsTrigger value="billing">
-              <CreditCard className="mr-1.5 h-4 w-4" />
-              Billing
+              Preferences
             </TabsTrigger>
           </TabsList>
 
@@ -191,8 +169,8 @@ function SettingsPage() {
             </Card>
           </TabsContent>
 
-          {/* Appearance */}
-          <TabsContent value="appearance">
+          {/* Preferences */}
+          <TabsContent value="preferences">
             <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
               <div className="flex items-center justify-between">
                 <div>
@@ -203,15 +181,7 @@ function SettingsPage() {
                 </div>
                 <Switch checked={darkMode} onCheckedChange={setDarkMode} />
               </div>
-              <Button disabled={saving} onClick={() => void savePreferences()}>
-                Save appearance
-              </Button>
-            </Card>
-          </TabsContent>
-
-          {/* Notifications */}
-          <TabsContent value="notifications">
-            <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
+              <Separator className="bg-border/60" />
               {[
                 {
                   key: "product",
@@ -250,60 +220,8 @@ function SettingsPage() {
                 </div>
               ))}
               <Button disabled={saving} onClick={() => void savePreferences()}>
-                Save notifications
+                Save preferences
               </Button>
-            </Card>
-          </TabsContent>
-
-          {/* API Keys */}
-          <TabsContent value="api">
-            <Card className="max-w-2xl space-y-4 border-border/60 bg-card/50 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">API keys</p>
-                  <p className="text-sm text-muted-foreground">
-                    Programmatic access for the upcoming public API.
-                  </p>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="border-warning/40 text-warning"
-                >
-                  Not configured
-                </Badge>
-              </div>
-              <div className="rounded-xl border border-dashed border-border/60 p-4 font-mono text-sm text-muted-foreground">
-                ras_live_••••••••••••••••••••••••
-              </div>
-              <div className="rounded-xl border border-cyan/30 bg-cyan/10 p-3 text-xs text-cyan">
-                The public API is in development. Key generation will be enabled
-                at launch.
-              </div>
-            </Card>
-          </TabsContent>
-
-          {/* Billing */}
-          <TabsContent value="billing">
-            <Card className="max-w-2xl space-y-5 border-border/60 bg-card/50 p-6">
-              <div className="flex items-center justify-between">
-                <div>
-                  <p className="font-medium">Current plan</p>
-                  <p className="text-sm text-muted-foreground">
-                    You are on the {user?.plan ?? "Free"} plan.
-                  </p>
-                </div>
-                <Badge
-                  variant="outline"
-                  className="border-primary/40 text-primary"
-                >
-                  {user?.plan ?? "Free"}
-                </Badge>
-              </div>
-              <Separator className="bg-border/60" />
-              <div className="flex items-center gap-2 rounded-xl border border-dashed border-border/60 p-4 text-sm text-muted-foreground">
-                <Lock className="h-4 w-4" /> Billing provider is not configured
-                in the backend.
-              </div>
             </Card>
           </TabsContent>
         </Tabs>

@@ -13,6 +13,13 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import type { Project } from "@/types";
+import {
+  COVER_TITLE_MAX_LENGTH,
+  COVER_URL_MAX_LENGTH,
+  buildCoverSvg,
+  toCoverDataUrl,
+  type CoverVariant,
+} from "@/components/projects/coverSvg";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { toast } from "sonner";
 
@@ -21,12 +28,26 @@ interface Props {
   trigger?: React.ReactNode;
 }
 
-interface Variant {
+interface StylePreset {
+  id: string;
+  label: string;
   hue: number;
   hue2: number;
-  shape: "hex" | "orbit" | "shard" | "spark";
-  tagline: string;
+  shape: CoverVariant["shape"];
 }
+
+const STYLE_PRESETS: StylePreset[] = [
+  { id: "crystal", label: "Crystal Cavern", hue: 200, hue2: 285, shape: "hex" },
+  { id: "neon", label: "Neon Cyber", hue: 330, hue2: 195, shape: "orbit" },
+  {
+    id: "lowpoly",
+    label: "Low-Poly Island",
+    hue: 145,
+    hue2: 85,
+    shape: "shard",
+  },
+  { id: "minimal", label: "Minimal Dark", hue: 265, hue2: 250, shape: "spark" },
+];
 
 const TAGLINES = [
   "An AI-crafted Roblox experience",
@@ -36,8 +57,8 @@ const TAGLINES = [
   "The adventure begins",
 ];
 
-function randomVariant(seed: number): Variant {
-  const shapes: Variant["shape"][] = ["hex", "orbit", "shard", "spark"];
+function randomVariant(seed: number): CoverVariant {
+  const shapes: CoverVariant["shape"][] = ["hex", "orbit", "shard", "spark"];
   return {
     hue: (seed * 47) % 360,
     hue2: (seed * 47 + 60 + (seed % 80)) % 360,
@@ -46,100 +67,30 @@ function randomVariant(seed: number): Variant {
   };
 }
 
-function escapeXml(s: string): string {
-  return s.replace(
-    /[<>&'"]/g,
-    (c) =>
-      ({
-        "<": "&lt;",
-        ">": "&gt;",
-        "&": "&amp;",
-        "'": "&apos;",
-        '"': "&quot;",
-      })[c] as string,
-  );
-}
-
-function buildCoverSvg(name: string, v: Variant): string {
-  const words = name.trim().split(/\s+/);
-  const line1 = escapeXml(
-    words.slice(0, Math.ceil(words.length / 2)).join(" "),
-  );
-  const line2 = escapeXml(words.slice(Math.ceil(words.length / 2)).join(" "));
-  const tagline = escapeXml(v.tagline.toUpperCase());
-  const { hue, hue2, shape } = v;
-
-  let mark = "";
-  if (shape === "hex") {
-    mark = `
-      <polygon points="0,-90 78,-45 78,45 0,90 -78,45 -78,-45" fill="none" stroke="oklch(0.9 0.2 ${hue})" stroke-width="4"/>
-      <polygon points="0,-55 48,-27 48,27 0,55 -48,27 -48,-27" fill="oklch(0.7 0.22 ${hue} / 0.4)"/>
-      <circle cx="0" cy="0" r="16" fill="oklch(0.95 0.15 ${hue})"/>`;
-  } else if (shape === "orbit") {
-    mark = `
-      <ellipse cx="0" cy="0" rx="95" ry="35" fill="none" stroke="oklch(0.9 0.2 ${hue})" stroke-width="3"/>
-      <ellipse cx="0" cy="0" rx="95" ry="35" fill="none" stroke="oklch(0.9 0.2 ${hue2})" stroke-width="3" transform="rotate(60)"/>
-      <circle cx="0" cy="0" r="30" fill="oklch(0.95 0.18 ${hue})"/>`;
-  } else if (shape === "shard") {
-    mark = `
-      <polygon points="0,-90 60,0 0,90 -60,0" fill="oklch(0.75 0.22 ${hue})"/>
-      <polygon points="0,-55 30,0 0,55 -30,0" fill="oklch(0.95 0.1 ${hue2})"/>`;
-  } else {
-    mark = `
-      <g stroke="oklch(0.95 0.2 ${hue})" stroke-width="6" stroke-linecap="round">
-        <line x1="0" y1="-90" x2="0" y2="90"/>
-        <line x1="-90" y1="0" x2="90" y2="0"/>
-        <line x1="-60" y1="-60" x2="60" y2="60"/>
-        <line x1="-60" y1="60" x2="60" y2="-60"/>
-        <circle cx="0" cy="0" r="22" fill="oklch(0.95 0.18 ${hue2})" stroke="none"/>
-      </g>`;
-  }
-
-  const titleY = line2 ? 430 : 460;
-  const line2El = line2
-    ? `<text x="600" y="530" text-anchor="middle" font-family="'Space Grotesk', system-ui, sans-serif" font-weight="800" font-size="96" fill="oklch(0.98 0.02 0)" letter-spacing="-2">${line2}</text>`
-    : "";
-  const taglineY = line2 ? 590 : 520;
-
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 675">
-  <defs>
-    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0%" stop-color="oklch(0.35 0.22 ${hue})"/>
-      <stop offset="100%" stop-color="oklch(0.18 0.12 ${hue2})"/>
-    </linearGradient>
-    <radialGradient id="glow" cx="50%" cy="45%" r="60%">
-      <stop offset="0%" stop-color="oklch(0.75 0.25 ${hue} / 0.55)"/>
-      <stop offset="100%" stop-color="transparent"/>
-    </radialGradient>
-    <pattern id="grid" width="40" height="40" patternUnits="userSpaceOnUse">
-      <path d="M40 0H0V40" fill="none" stroke="oklch(0.85 0.15 ${hue} / 0.08)" stroke-width="1"/>
-    </pattern>
-  </defs>
-  <rect width="1200" height="675" fill="url(#bg)"/>
-  <rect width="1200" height="675" fill="url(#grid)"/>
-  <rect width="1200" height="675" fill="url(#glow)"/>
-  <g transform="translate(600 230)">${mark}</g>
-  <text x="600" y="${titleY}" text-anchor="middle" font-family="'Space Grotesk', system-ui, sans-serif" font-weight="800" font-size="96" fill="oklch(0.98 0.02 0)" letter-spacing="-2">${line1}</text>
-  ${line2El}
-  <text x="600" y="${taglineY}" text-anchor="middle" font-family="system-ui, sans-serif" font-size="24" fill="oklch(0.85 0.05 ${hue})" letter-spacing="4">${tagline}</text>
-</svg>`;
-}
-
 export function CoverGeneratorDialog({ project, trigger }: Props) {
   const { updateProject } = useProjects();
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(project.name);
   const [seed, setSeed] = useState(() => Math.floor(Math.random() * 1000));
   const [saving, setSaving] = useState(false);
+  const [presetId, setPresetId] = useState<string>();
 
-  const svg = useMemo(
-    () => buildCoverSvg(name || project.name, randomVariant(seed)),
-    [name, seed, project.name],
-  );
+  const svg = useMemo(() => {
+    const base = randomVariant(seed);
+    const preset = STYLE_PRESETS.find((p) => p.id === presetId);
+    const variant = preset
+      ? { ...base, hue: preset.hue, hue2: preset.hue2, shape: preset.shape }
+      : base;
+    return buildCoverSvg(name || project.name, variant);
+  }, [name, seed, presetId, project.name]);
 
   const handleSave = async () => {
+    const dataUrl = toCoverDataUrl(svg);
+    if (dataUrl.length > COVER_URL_MAX_LENGTH) {
+      toast.error("Cover is too large to save. Shorten the title.");
+      return;
+    }
     setSaving(true);
-    const dataUrl = `data:image/svg+xml;utf8,${encodeURIComponent(svg)}`;
     try {
       await updateProject(project.id, { coverUrl: dataUrl, name });
       toast.success("Cover saved to project.");
@@ -175,12 +126,39 @@ export function CoverGeneratorDialog({ project, trigger }: Props) {
             dangerouslySetInnerHTML={{ __html: svg }}
           />
           <div className="space-y-1.5">
+            <Label id="cover-style-label">Style</Label>
+            <div
+              role="radiogroup"
+              aria-labelledby="cover-style-label"
+              className="grid grid-cols-2 gap-2 sm:grid-cols-4"
+            >
+              {STYLE_PRESETS.map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={presetId === preset.id}
+                  onClick={() =>
+                    setPresetId(presetId === preset.id ? undefined : preset.id)
+                  }
+                  className={`rounded-xl border px-3 py-2 text-sm font-medium transition-colors ${
+                    presetId === preset.id
+                      ? "border-primary/60 bg-primary/10 text-primary"
+                      : "border-border/60 text-muted-foreground hover:bg-card/70"
+                  }`}
+                >
+                  {preset.label}
+                </button>
+              ))}
+            </div>
+          </div>
+          <div className="space-y-1.5">
             <Label htmlFor="cover-title">Game title</Label>
             <Input
               id="cover-title"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              maxLength={40}
+              maxLength={COVER_TITLE_MAX_LENGTH}
             />
           </div>
         </div>

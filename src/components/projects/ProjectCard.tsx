@@ -37,7 +37,16 @@ export function ProjectCard({
             background: `linear-gradient(135deg, oklch(0.4 0.18 ${project.thumbnailHue}), oklch(0.25 0.08 ${project.thumbnailHue + 40}))`,
           }}
         >
-          <div className="absolute inset-0 grid-bg opacity-40" />
+          {project.coverUrl ? (
+            <img
+              src={project.coverUrl}
+              alt={`${project.name} cover`}
+              loading="lazy"
+              className="absolute inset-0 h-full w-full object-cover"
+            />
+          ) : (
+            <div className="absolute inset-0 grid-bg opacity-40" />
+          )}
           <div className="absolute right-3 top-3">
             <StatusBadge status={project.status} />
           </div>

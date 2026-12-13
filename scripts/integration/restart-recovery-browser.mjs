@@ -135,12 +135,14 @@ try {
   await page.goto(`${frontendOrigin}/projects/new`, {
     waitUntil: "networkidle",
   });
-  await page.getByLabel("Project name").fill(projectName);
   await page
-    .getByLabel("Description")
+    .getByLabel("What game do you want to build?")
     .fill(
       "A deterministic integration fixture used to verify PostgreSQL-backed backend restart recovery.",
     );
+  // The project name lives in the collapsed "Advanced options" section.
+  await page.getByRole("button", { name: "Advanced options" }).click();
+  await page.getByLabel("Project name").fill(projectName);
 
   await Promise.all([
     page.waitForURL(
