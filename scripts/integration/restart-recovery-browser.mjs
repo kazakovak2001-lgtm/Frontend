@@ -135,12 +135,12 @@ try {
   await page.goto(`${frontendOrigin}/projects/new`, {
     waitUntil: "networkidle",
   });
-  await page.getByLabel("Project name").fill(projectName);
   await page
     .getByLabel("What would you like to build?")
     .fill(
       "A deterministic integration fixture used to verify PostgreSQL-backed backend restart recovery.",
     );
+  await page.getByLabel("Project name").fill(projectName);
 
   await Promise.all([
     page.waitForURL(

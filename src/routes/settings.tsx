@@ -73,6 +73,7 @@ function SettingsPage() {
   const [saving, setSaving] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState(false);
   const [deleteConfirmCode, setDeleteConfirmCode] = useState("");
+  const [deletePassword, setDeletePassword] = useState("");
   const [deleting, setDeleting] = useState(false);
 
   useEffect(() => {
@@ -320,6 +321,19 @@ function SettingsPage() {
                 disabled={deleting}
               />
             </div>
+            <div className="space-y-2">
+              <Label htmlFor="delete-password" className="text-sm">
+                Current password
+              </Label>
+              <Input
+                id="delete-password"
+                type="password"
+                autoComplete="current-password"
+                value={deletePassword}
+                onChange={(e) => setDeletePassword(e.target.value)}
+                disabled={deleting}
+              />
+            </div>
           </div>
           <AlertDialogFooter>
             <AlertDialogCancel>Cancel</AlertDialogCancel>
@@ -332,7 +346,11 @@ function SettingsPage() {
                 }
                 setDeleting(true);
                 try {
-                  await backendApi.users.delete(user.id, deleteConfirmCode);
+                  await backendApi.users.delete(
+                    user.id,
+                    deleteConfirmCode,
+                    deletePassword,
+                  );
                   toast.success("Account deleted successfully");
                   // Logout and redirect
                   window.location.href = "/login";
@@ -346,9 +364,14 @@ function SettingsPage() {
                   setDeleting(false);
                   setConfirmDelete(false);
                   setDeleteConfirmCode("");
+                  setDeletePassword("");
                 }
               }}
-              disabled={deleting || deleteConfirmCode !== "DELETE-MY-ACCOUNT"}
+              disabled={
+                deleting ||
+                deleteConfirmCode !== "DELETE-MY-ACCOUNT" ||
+                deletePassword === ""
+              }
             >
               {deleting ? "Deleting..." : "Delete account"}
             </AlertDialogAction>
