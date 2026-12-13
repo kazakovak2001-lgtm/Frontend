@@ -92,9 +92,13 @@ jobs:
             --tag "$INT1B_BACKEND_IMAGE" \
             backend-source
 
+      - name: Start Ollama protocol test double
+        run: bash scripts/integration/start-ollama-test-double.sh backend-source "$INT1B_ARTIFACT_DIR"
       - name: Start PostgreSQL-backed production backend
         run: |
           docker run --detach \
+            --env OLLAMA_URL=http://127.0.0.1:11435 \
+            --env OLLAMA_MODEL=test-double \
             --name "$INT1B_BACKEND_CONTAINER" \
             --network host \
             --env NODE_ENV=production \
