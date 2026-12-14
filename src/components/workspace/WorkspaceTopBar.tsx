@@ -61,7 +61,7 @@ export function WorkspaceTopBar({
         )}
       </div>
 
-      <div className="order-last flex w-full justify-start xl:order-none xl:w-auto xl:flex-1 xl:justify-center">
+      <div className="order-last flex min-w-0 w-full justify-start xl:order-none xl:w-auto xl:flex-1 xl:justify-center">
         {stepper}
       </div>
 
