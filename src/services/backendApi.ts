@@ -520,9 +520,11 @@ export const backendApi = {
         `/projects/${encodeURIComponent(projectId)}/claude-code/tasks/${encodeURIComponent(taskId)}/log`,
       ),
     files: (projectId: string) =>
-      request<{ files: ClaudeCodeFile[]; truncated: boolean; oversized: string[] }>(
-        `/projects/${encodeURIComponent(projectId)}/claude-code/files`,
-      ),
+      request<{
+        files: ClaudeCodeFile[];
+        truncated: boolean;
+        oversized: string[];
+      }>(`/projects/${encodeURIComponent(projectId)}/claude-code/files`),
     fileContent: (projectId: string, path: string) =>
       request<{ path: string; sizeBytes: number; content: string }>(
         `/projects/${encodeURIComponent(projectId)}/claude-code/files/content?path=${encodeURIComponent(path)}`,

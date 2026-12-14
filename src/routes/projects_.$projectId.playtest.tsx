@@ -12,7 +12,10 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { backendApi } from "@/services/backendApi";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/types";
-import type { ClaudeCodeFile, FileTreeNode } from "@/components/workspace/claudeCodeModel";
+import type {
+  ClaudeCodeFile,
+  FileTreeNode,
+} from "@/components/workspace/claudeCodeModel";
 import {
   playtestExplorerState,
   type PlaytestExplorerState,
@@ -312,11 +315,18 @@ function ChangeRequestCard({ projectId }: { projectId: string }) {
   const submit = async () => {
     setBusy(true);
     try {
-      await backendApi.claudeCode.start(projectId, { mode: "modify", instructions: text.trim() });
+      await backendApi.claudeCode.start(projectId, {
+        mode: "modify",
+        instructions: text.trim(),
+      });
       setText("");
-      toast.success("Change request started. Follow its progress in Workspace.");
+      toast.success(
+        "Change request started. Follow its progress in Workspace.",
+      );
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Change request failed");
+      toast.error(
+        error instanceof Error ? error.message : "Change request failed",
+      );
     } finally {
       setBusy(false);
     }
@@ -327,8 +337,8 @@ function ChangeRequestCard({ projectId }: { projectId: string }) {
       <div>
         <h2 className="font-semibold">Request a change</h2>
         <p className="text-xs text-muted-foreground">
-          Claude Code modifies the existing project in place. This playtest is a browser preview, not
-          Roblox Studio runtime testing.
+          Claude Code modifies the existing project in place. This playtest is a
+          browser preview, not Roblox Studio runtime testing.
         </p>
       </div>
       <Textarea
@@ -357,7 +367,9 @@ function ChangeRequestCard({ projectId }: { projectId: string }) {
 
 function ExplorerContent({ state }: { state: PlaytestExplorerState }) {
   if (state.kind === "loading") {
-    return <p className="text-xs text-muted-foreground">Loading project files…</p>;
+    return (
+      <p className="text-xs text-muted-foreground">Loading project files…</p>
+    );
   }
   if (state.kind === "error") {
     return (
@@ -369,7 +381,8 @@ function ExplorerContent({ state }: { state: PlaytestExplorerState }) {
   if (state.kind === "empty") {
     return (
       <p className="text-xs text-muted-foreground">
-        No generated files yet. Build the project in Workspace to see its files here.
+        No generated files yet. Build the project in Workspace to see its files
+        here.
       </p>
     );
   }
@@ -377,7 +390,8 @@ function ExplorerContent({ state }: { state: PlaytestExplorerState }) {
     <>
       <ExplorerNodes nodes={state.tree} />
       <p className="mt-3 text-[11px] text-muted-foreground">
-        {state.fileCount} file{state.fileCount === 1 ? "" : "s"} from the generated package
+        {state.fileCount} file{state.fileCount === 1 ? "" : "s"} from the
+        generated package
         {state.truncated ? " (list truncated)" : ""}.
       </p>
     </>
@@ -389,7 +403,13 @@ function ExplorerNodes({ nodes }: { nodes: FileTreeNode[] }) {
     <ul className="space-y-0.5 text-sm">
       {nodes.map((node) => (
         <li key={node.path}>
-          <span className={node.kind === "directory" ? "font-medium" : "text-muted-foreground"}>
+          <span
+            className={
+              node.kind === "directory"
+                ? "font-medium"
+                : "text-muted-foreground"
+            }
+          >
             {node.name}
           </span>
           {node.kind === "directory" && node.children.length > 0 && (

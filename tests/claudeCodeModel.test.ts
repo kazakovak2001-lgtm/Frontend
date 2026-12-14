@@ -32,7 +32,12 @@ function task(overrides: Partial<ClaudeCodeTask>): ClaudeCodeTask {
   };
 }
 
-const READY: ClaudeCodeStatus = { enabled: true, model: "sonnet", state: "ready", authMethod: "claude.ai" };
+const READY: ClaudeCodeStatus = {
+  enabled: true,
+  model: "sonnet",
+  state: "ready",
+  authMethod: "claude.ai",
+};
 
 test("an unrecognized task status is never shown as success", () => {
   const described = describeTaskStatus("mystery");
@@ -41,7 +46,10 @@ test("an unrecognized task status is never shown as success", () => {
 });
 
 test("a restart-interrupted task is labelled as interrupted, not failed", () => {
-  assert.equal(describeTaskStatus("interrupted").label, "Interrupted by restart");
+  assert.equal(
+    describeTaskStatus("interrupted").label,
+    "Interrupted by restart",
+  );
   assert.equal(describeTaskStatus("interrupted").tone, "warning");
 });
 
@@ -66,10 +74,16 @@ test("the file tree nests folders, lists them first and keeps sizes", () => {
     { path: "src/server/Main.server.lua", sizeBytes: 100 },
     { path: "src/shared/Config.lua", sizeBytes: 50 },
   ]);
-  assert.deepEqual(tree.map((node) => node.name), ["src", "default.project.json"]);
+  assert.deepEqual(
+    tree.map((node) => node.name),
+    ["src", "default.project.json"],
+  );
   const src = tree[0];
   assert.equal(src.kind, "directory");
-  assert.deepEqual(src.children.map((node) => node.name), ["server", "shared"]);
+  assert.deepEqual(
+    src.children.map((node) => node.name),
+    ["server", "shared"],
+  );
   const main = src.children[0].children[0];
   assert.equal(main.path, "src/server/Main.server.lua");
   assert.equal(main.sizeBytes, 100);
@@ -78,7 +92,15 @@ test("the file tree nests folders, lists them first and keeps sizes", () => {
 test("Build is blocked while the engine is disabled or not signed in", () => {
   assert.equal(canStartBuild(undefined, []).allowed, false);
   assert.equal(canStartBuild({ ...READY, enabled: false }, []).allowed, false);
-  const unauth = canStartBuild({ enabled: true, model: "sonnet", state: "unauthenticated", reason: "Not logged in." }, []);
+  const unauth = canStartBuild(
+    {
+      enabled: true,
+      model: "sonnet",
+      state: "unauthenticated",
+      reason: "Not logged in.",
+    },
+    [],
+  );
   assert.equal(unauth.allowed, false);
   assert.equal(unauth.reason, "Not logged in.");
 });
@@ -90,5 +112,8 @@ test("Build is blocked while another task for the project runs", () => {
 });
 
 test("Build is allowed when the engine is ready and idle", () => {
-  assert.deepEqual(canStartBuild(READY, [task({ status: "succeeded" })]), { allowed: true, reason: null });
+  assert.deepEqual(canStartBuild(READY, [task({ status: "succeeded" })]), {
+    allowed: true,
+    reason: null,
+  });
 });

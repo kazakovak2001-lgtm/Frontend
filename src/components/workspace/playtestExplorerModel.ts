@@ -13,7 +13,12 @@ export type PlaytestExplorerState =
   | { kind: "loading" }
   | { kind: "error" }
   | { kind: "empty" }
-  | { kind: "tree"; tree: FileTreeNode[]; fileCount: number; truncated: boolean };
+  | {
+      kind: "tree";
+      tree: FileTreeNode[];
+      fileCount: number;
+      truncated: boolean;
+    };
 
 export interface PlaytestExplorerInput {
   loading: boolean;

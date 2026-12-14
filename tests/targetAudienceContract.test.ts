@@ -72,7 +72,10 @@ const base = {
 
 test("a stored audience is passed through unchanged", async () => {
   assert.equal(
-    await listWithProject({ ...base, targetAudience: "Teens (13-17)" }, "stored"),
+    await listWithProject(
+      { ...base, targetAudience: "Teens (13-17)" },
+      "stored",
+    ),
     "Teens (13-17)",
   );
 });

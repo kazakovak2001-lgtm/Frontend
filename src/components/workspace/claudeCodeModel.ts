@@ -35,7 +35,8 @@ export interface ClaudeCodeFile {
   sizeBytes: number;
 }
 
-export type ClaudeCodeReadinessState = "ready" | "unavailable" | "unauthenticated";
+export type ClaudeCodeReadinessState =
+  "ready" | "unavailable" | "unauthenticated";
 
 export interface ClaudeCodeStatus {
   enabled: boolean;
@@ -46,7 +47,8 @@ export interface ClaudeCodeStatus {
   reason?: string;
 }
 
-export type ClaudeCodeTone = "success" | "warning" | "danger" | "neutral" | "active";
+export type ClaudeCodeTone =
+  "success" | "warning" | "danger" | "neutral" | "active";
 
 export interface TaskStatusDescription {
   label: string;
@@ -87,7 +89,9 @@ export function canRetryTask(task: Pick<ClaudeCodeTask, "status">): boolean {
   );
 }
 
-export function latestTask(tasks: readonly ClaudeCodeTask[]): ClaudeCodeTask | undefined {
+export function latestTask(
+  tasks: readonly ClaudeCodeTask[],
+): ClaudeCodeTask | undefined {
   // The server returns newest first; the sort keeps the helper correct on its own.
   return [...tasks].sort((a, b) => b.createdAt.localeCompare(a.createdAt))[0];
 }
@@ -101,8 +105,15 @@ export interface FileTreeNode {
 }
 
 /** Builds a folder tree from flat project paths. Folders first, then names. */
-export function buildFileTree(files: readonly ClaudeCodeFile[]): FileTreeNode[] {
-  const root: FileTreeNode = { name: "", path: "", kind: "directory", children: [] };
+export function buildFileTree(
+  files: readonly ClaudeCodeFile[],
+): FileTreeNode[] {
+  const root: FileTreeNode = {
+    name: "",
+    path: "",
+    kind: "directory",
+    children: [],
+  };
   for (const file of files) {
     const parts = file.path.split("/").filter((part) => part.length > 0);
     let current = root;
@@ -139,15 +150,25 @@ export function canStartBuild(
   status: ClaudeCodeStatus | undefined,
   tasks: readonly ClaudeCodeTask[],
 ): { allowed: boolean; reason: string | null } {
-  if (!status) return { allowed: false, reason: "Checking the Claude Code engine." };
+  if (!status)
+    return { allowed: false, reason: "Checking the Claude Code engine." };
   if (!status.enabled) {
-    return { allowed: false, reason: "Claude Code generation is disabled on this backend." };
+    return {
+      allowed: false,
+      reason: "Claude Code generation is disabled on this backend.",
+    };
   }
   if (status.state !== "ready") {
-    return { allowed: false, reason: status.reason ?? "Claude Code is not available." };
+    return {
+      allowed: false,
+      reason: status.reason ?? "Claude Code is not available.",
+    };
   }
   if (tasks.some(isTaskActive)) {
-    return { allowed: false, reason: "A generation is already running for this project." };
+    return {
+      allowed: false,
+      reason: "A generation is already running for this project.",
+    };
   }
   return { allowed: true, reason: null };
 }

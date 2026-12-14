@@ -9,7 +9,11 @@ import { projectFacts } from "../src/components/workspace/projectFacts.ts";
 
 test("shows the chosen type, difficulty and players in order", () => {
   assert.deepEqual(
-    projectFacts({ gameType: "adventure", difficulty: "Medium", players: "1-10" }),
+    projectFacts({
+      gameType: "adventure",
+      difficulty: "Medium",
+      players: "1-10",
+    }),
     ["adventure", "Medium", "1-10"],
   );
 });

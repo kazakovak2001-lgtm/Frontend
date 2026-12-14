@@ -25,8 +25,7 @@ export function WorkspaceContextRail({
   realtimeConnected: boolean;
   workspace?: WorkspaceReadModel;
 }) {
-  const status =
-    runStatus ?? workspace?.latestExecution?.status ?? undefined;
+  const status = runStatus ?? workspace?.latestExecution?.status ?? undefined;
 
   if (!status) {
     return (

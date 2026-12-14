@@ -18,9 +18,18 @@ const realListing = [
   { path: "INSTALL.md", sizeBytes: 1733 },
   { path: "README.md", sizeBytes: 3371 },
   { path: "ReplicatedStorage/CrystalCollector/Config.luau", sizeBytes: 901 },
-  { path: "ServerScriptService/CrystalCollector/GameLoopServer.luau", sizeBytes: 9295 },
-  { path: "ServerScriptService/CrystalCollector/MapBuilder.luau", sizeBytes: 7380 },
-  { path: "StarterPlayerScripts/CrystalCollector/ClientHUD.luau", sizeBytes: 5459 },
+  {
+    path: "ServerScriptService/CrystalCollector/GameLoopServer.luau",
+    sizeBytes: 9295,
+  },
+  {
+    path: "ServerScriptService/CrystalCollector/MapBuilder.luau",
+    sizeBytes: 7380,
+  },
+  {
+    path: "StarterPlayerScripts/CrystalCollector/ClientHUD.luau",
+    sizeBytes: 5459,
+  },
 ];
 
 /** Names that the old static outline showed and that are not in the package. */
@@ -75,7 +84,11 @@ test("a project with content shows exactly its real files and folders", () => {
     assert.ok(names.has(expected), `expected real node ${expected}`);
   }
   for (const fake of fictitiousNames) {
-    assert.equal(names.has(fake), false, `fictitious node ${fake} must not appear`);
+    assert.equal(
+      names.has(fake),
+      false,
+      `fictitious node ${fake} must not appear`,
+    );
   }
 });
 
@@ -91,7 +104,11 @@ test("a truncated listing is reported as truncated", () => {
 });
 
 test("a project without content shows the empty state and invents nothing", () => {
-  const state = playtestExplorerState({ loading: false, error: false, files: [] });
+  const state = playtestExplorerState({
+    loading: false,
+    error: false,
+    files: [],
+  });
   assert.deepEqual(state, { kind: "empty" });
 });
 

@@ -33,7 +33,10 @@ export function ClaudeCodePanel({
   const [tasks, setTasks] = useState<ClaudeCodeTask[]>([]);
   const [files, setFiles] = useState<ClaudeCodeFile[]>([]);
   const [liveProgress, setLiveProgress] = useState<string[]>([]);
-  const [selectedFile, setSelectedFile] = useState<{ path: string; content: string } | null>(null);
+  const [selectedFile, setSelectedFile] = useState<{
+    path: string;
+    content: string;
+  } | null>(null);
   const [logLines, setLogLines] = useState<string[] | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -50,7 +53,11 @@ export function ClaudeCodePanel({
       setTasks(nextTasks);
       setFiles(nextFiles.files);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Could not load generation state.");
+      setError(
+        caught instanceof Error
+          ? caught.message
+          : "Could not load generation state.",
+      );
     }
   }, [projectId]);
 
@@ -68,7 +75,10 @@ export function ClaudeCodePanel({
             enabled: false,
             model: "",
             state: "unavailable",
-            reason: caught instanceof Error ? caught.message : "Engine status unavailable.",
+            reason:
+              caught instanceof Error
+                ? caught.message
+                : "Engine status unavailable.",
           });
         }
       });
@@ -82,15 +92,25 @@ export function ClaudeCodePanel({
   useEffect(() => {
     if (!current || !isTaskActive(current)) return;
     setLiveProgress([]);
-    const source = new EventSource(backendApi.claudeCode.eventsUrl(projectId, current.taskId), {
-      withCredentials: true,
-    });
+    const source = new EventSource(
+      backendApi.claudeCode.eventsUrl(projectId, current.taskId),
+      {
+        withCredentials: true,
+      },
+    );
     source.addEventListener("progress", (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as { message: string };
-      setLiveProgress((previous) => [...previous.slice(-(LIVE_PROGRESS_LIMIT - 1)), data.message]);
+      const data = JSON.parse((event as MessageEvent<string>).data) as {
+        message: string;
+      };
+      setLiveProgress((previous) => [
+        ...previous.slice(-(LIVE_PROGRESS_LIMIT - 1)),
+        data.message,
+      ]);
     });
     source.addEventListener("status", (event) => {
-      const data = JSON.parse((event as MessageEvent<string>).data) as { task: ClaudeCodeTask };
+      const data = JSON.parse((event as MessageEvent<string>).data) as {
+        task: ClaudeCodeTask;
+      };
       if (data.task.status !== "running") {
         source.close();
         void refresh().then(() => onTaskFinished?.());
@@ -130,7 +150,8 @@ export function ClaudeCodePanel({
 
   const cancel = () =>
     run(async () => {
-      if (current) await backendApi.claudeCode.cancel(projectId, current.taskId);
+      if (current)
+        await backendApi.claudeCode.cancel(projectId, current.taskId);
     }, "Cancel failed.");
 
   const retry = () =>
@@ -144,7 +165,9 @@ export function ClaudeCodePanel({
       const file = await backendApi.claudeCode.fileContent(projectId, path);
       setSelectedFile({ path: file.path, content: file.content });
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "File could not be opened.");
+      setError(
+        caught instanceof Error ? caught.message : "File could not be opened.",
+      );
     }
   };
 
@@ -155,21 +178,28 @@ export function ClaudeCodePanel({
       const log = await backendApi.claudeCode.log(projectId, current.taskId);
       setLogLines(log.lines);
     } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Log could not be loaded.");
+      setError(
+        caught instanceof Error ? caught.message : "Log could not be loaded.",
+      );
     }
   };
 
-  const currentDescription = current ? describeTaskStatus(current.status) : null;
+  const currentDescription = current
+    ? describeTaskStatus(current.status)
+    : null;
 
   return (
-    <Card className="space-y-4 border-border/60 bg-card/50 p-5" aria-label="Claude Code generation">
+    <Card
+      className="space-y-4 border-border/60 bg-card/50 p-5"
+      aria-label="Claude Code generation"
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="font-semibold">Claude Code engine</h2>
           <p className="text-sm text-muted-foreground">
             {status?.state === "ready"
               ? `Ready (${status.authMethod ?? "signed in"}, model ${status.model}).`
-              : status?.reason ?? "Checking the engine."}
+              : (status?.reason ?? "Checking the engine.")}
           </p>
         </div>
         <div className="flex gap-2">
@@ -183,7 +213,11 @@ export function ClaudeCodePanel({
             </Button>
           )}
           {current && canRetryTask(current) && (
-            <Button variant="outline" onClick={retry} disabled={busy || !start.allowed}>
+            <Button
+              variant="outline"
+              onClick={retry}
+              disabled={busy || !start.allowed}
+            >
               Retry last task
             </Button>
           )}
@@ -195,18 +229,25 @@ export function ClaudeCodePanel({
       )}
 
       {error && (
-        <div role="alert" className="rounded-md border border-destructive/40 p-3 text-sm text-destructive">
+        <div
+          role="alert"
+          className="rounded-md border border-destructive/40 p-3 text-sm text-destructive"
+        >
           {error}
         </div>
       )}
 
       {current && currentDescription && (
-        <div className="space-y-2" role="status" data-task-status={current.status}>
+        <div
+          className="space-y-2"
+          role="status"
+          data-task-status={current.status}
+        >
           <div className="flex items-center gap-2">
             <Badge variant="outline">{currentDescription.label}</Badge>
             <span className="text-xs text-muted-foreground">
-              {current.mode === "modify" ? "Change request" : "Full build"} · started{" "}
-              {new Date(current.startedAt).toLocaleString()}
+              {current.mode === "modify" ? "Change request" : "Full build"} ·
+              started {new Date(current.startedAt).toLocaleString()}
             </span>
           </div>
           {current.error && (
@@ -216,7 +257,10 @@ export function ClaudeCodePanel({
             <p className="whitespace-pre-wrap text-sm">{current.summary}</p>
           )}
           {isTaskActive(current) && liveProgress.length > 0 && (
-            <ol className="max-h-40 space-y-1 overflow-auto font-mono text-xs text-muted-foreground" aria-label="Live progress">
+            <ol
+              className="max-h-40 space-y-1 overflow-auto font-mono text-xs text-muted-foreground"
+              aria-label="Live progress"
+            >
               {liveProgress.slice(-30).map((line, index) => (
                 <li key={`${index}-${line}`}>{line}</li>
               ))}
@@ -229,7 +273,10 @@ export function ClaudeCodePanel({
       )}
 
       {logLines && (
-        <pre className="max-h-64 overflow-auto rounded-md bg-black/40 p-3 text-xs" aria-label="Execution log">
+        <pre
+          className="max-h-64 overflow-auto rounded-md bg-black/40 p-3 text-xs"
+          aria-label="Execution log"
+        >
           {logLines.join("\n") || "The log is empty."}
         </pre>
       )}
@@ -238,7 +285,9 @@ export function ClaudeCodePanel({
         <div>
           <h3 className="mb-2 text-sm font-medium">Generated files</h3>
           {fileTree.length === 0 ? (
-            <p className="text-sm text-muted-foreground">No files have been generated yet.</p>
+            <p className="text-sm text-muted-foreground">
+              No files have been generated yet.
+            </p>
           ) : (
             <ul className="space-y-1 text-sm" aria-label="Project files">
               {fileTree.map((node) => (
@@ -248,13 +297,20 @@ export function ClaudeCodePanel({
           )}
         </div>
         <div>
-          <h3 className="mb-2 text-sm font-medium">{selectedFile ? selectedFile.path : "File contents"}</h3>
+          <h3 className="mb-2 text-sm font-medium">
+            {selectedFile ? selectedFile.path : "File contents"}
+          </h3>
           {selectedFile ? (
-            <pre className="max-h-96 overflow-auto rounded-md bg-black/40 p-3 text-xs" aria-label="File contents">
+            <pre
+              className="max-h-96 overflow-auto rounded-md bg-black/40 p-3 text-xs"
+              aria-label="File contents"
+            >
               {selectedFile.content}
             </pre>
           ) : (
-            <p className="text-sm text-muted-foreground">Select a file to view it.</p>
+            <p className="text-sm text-muted-foreground">
+              Select a file to view it.
+            </p>
           )}
         </div>
       </div>
@@ -262,7 +318,9 @@ export function ClaudeCodePanel({
       <div>
         <h3 className="mb-2 text-sm font-medium">Task history</h3>
         {tasks.length === 0 ? (
-          <p className="text-sm text-muted-foreground">No generation tasks yet.</p>
+          <p className="text-sm text-muted-foreground">
+            No generation tasks yet.
+          </p>
         ) : (
           <ul className="space-y-1 text-sm" aria-label="Task history">
             {tasks.map((task) => {
@@ -270,9 +328,13 @@ export function ClaudeCodePanel({
               return (
                 <li key={task.taskId} className="flex flex-wrap gap-2">
                   <span>{new Date(task.createdAt).toLocaleString()}</span>
-                  <span>{task.mode === "modify" ? "Change request" : "Full build"}</span>
+                  <span>
+                    {task.mode === "modify" ? "Change request" : "Full build"}
+                  </span>
                   <Badge variant="outline">{description.label}</Badge>
-                  {task.retryOf && <span className="text-xs text-muted-foreground">retry</span>}
+                  {task.retryOf && (
+                    <span className="text-xs text-muted-foreground">retry</span>
+                  )}
                 </li>
               );
             })}
@@ -283,15 +345,27 @@ export function ClaudeCodePanel({
   );
 }
 
-function FileNode({ node, onOpen }: { node: FileTreeNode; onOpen: (path: string) => void }) {
+function FileNode({
+  node,
+  onOpen,
+}: {
+  node: FileTreeNode;
+  onOpen: (path: string) => void;
+}) {
   if (node.kind === "file") {
     return (
       <li>
-        <button type="button" className="text-left underline-offset-2 hover:underline" onClick={() => onOpen(node.path)}>
+        <button
+          type="button"
+          className="text-left underline-offset-2 hover:underline"
+          onClick={() => onOpen(node.path)}
+        >
           {node.name}
         </button>
         {node.sizeBytes !== undefined && (
-          <span className="ml-2 text-xs text-muted-foreground">{node.sizeBytes} B</span>
+          <span className="ml-2 text-xs text-muted-foreground">
+            {node.sizeBytes} B
+          </span>
         )}
       </li>
     );

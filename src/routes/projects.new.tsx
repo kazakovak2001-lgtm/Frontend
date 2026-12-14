@@ -207,7 +207,11 @@ function NewProjectPage() {
                 label="Difficulty"
                 value={difficulty || NOT_STATED}
                 onChange={(e) =>
-                  setDifficulty(e.target.value === NOT_STATED ? "" : (e.target.value as Difficulty))
+                  setDifficulty(
+                    e.target.value === NOT_STATED
+                      ? ""
+                      : (e.target.value as Difficulty),
+                  )
                 }
                 options={[NOT_STATED, ...DIFFICULTIES]}
               />
@@ -218,14 +222,22 @@ function NewProjectPage() {
                 id="players"
                 label="Players"
                 value={players || NOT_STATED}
-                onChange={(e) => setPlayers(e.target.value === NOT_STATED ? "" : e.target.value)}
+                onChange={(e) =>
+                  setPlayers(
+                    e.target.value === NOT_STATED ? "" : e.target.value,
+                  )
+                }
                 options={[NOT_STATED, ...PLAYER_COUNTS]}
               />
               <SelectField
                 id="target-audience"
                 label="Target audience"
                 value={audience || NOT_STATED}
-                onChange={(e) => setAudience(e.target.value === NOT_STATED ? "" : e.target.value)}
+                onChange={(e) =>
+                  setAudience(
+                    e.target.value === NOT_STATED ? "" : e.target.value,
+                  )
+                }
                 options={[NOT_STATED, ...TARGET_AUDIENCES]}
               />
             </div>

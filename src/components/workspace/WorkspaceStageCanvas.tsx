@@ -146,7 +146,8 @@ export function WorkspaceStageCanvas({
                     </p>
                     <p className="mt-1 font-semibold">Brief is complete</p>
                     <p className="mt-1 text-sm text-muted-foreground">
-                      All key fields are saved. Continue to Build to generate the game with Claude Code.
+                      All key fields are saved. Continue to Build to generate
+                      the game with Claude Code.
                     </p>
                   </div>
                   <Button onClick={onContinueToBuild}>
@@ -154,7 +155,6 @@ export function WorkspaceStageCanvas({
                   </Button>
                 </Card>
               )}
-
           </div>
         </div>
       </StageSection>
