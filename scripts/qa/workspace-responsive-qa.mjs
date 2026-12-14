@@ -120,9 +120,10 @@ const cases = [
     height: 1000,
     stage: "define",
     stageHeading: "Define the project",
-    expectedToolHeading: "Definition intelligence",
-    // Define tools live in the side panel's "Improve brief" tab from xl up.
-    sideTab: "Improve brief",
+    // The Definition intelligence cards and the "Improve brief" side tab are
+    // hidden (SHOW_DEFINITION_INTELLIGENCE is false). Define's own window tabs
+    // are the stable control on this stage.
+    expectedTab: "Map & Environment",
     workflowRows: 1,
     contextPlacement: "side",
   },
@@ -242,9 +243,15 @@ async function inspectViewport(browserInstance, testCase) {
       // harness, not a page jump, so reset before measuring.
       await page.evaluate(() => window.scrollTo(0, 0));
     }
-    await page
-      .getByText(testCase.expectedToolHeading, { exact: true })
-      .waitFor();
+    if (testCase.expectedTab) {
+      await page
+        .getByRole("tab", { name: testCase.expectedTab, exact: true })
+        .waitFor();
+    } else {
+      await page
+        .getByText(testCase.expectedToolHeading, { exact: true })
+        .waitFor();
+    }
     if (testCase.stage === "export") {
       await page
         .getByText("Generated artifacts verified", { exact: true })
@@ -260,7 +267,7 @@ async function inspectViewport(browserInstance, testCase) {
         'nav[aria-label="Project workflow"]',
       );
       const contextRail = document.querySelector(
-        'aside[aria-label="Workspace context"]',
+        'aside[aria-label="Workspace status"]',
       );
       const stageCanvas = document.querySelector(
         'section[aria-labelledby$="-stage-title"]',

@@ -1,4 +1,9 @@
 import type { ChatMessage, Project, User } from "@/types";
+import type {
+  ClaudeCodeFile,
+  ClaudeCodeStatus,
+  ClaudeCodeTask,
+} from "@/components/workspace/claudeCodeModel";
 import { readDesignSection } from "@/services/projectDesignForm";
 import { runtimeEndpoints } from "@/config/runtime";
 import {
@@ -196,7 +201,10 @@ function toFrontendProject(raw: JsonRecord): Project {
     genre: normalizeGenre(raw.genre),
     difficulty: normalizeDifficulty(raw.difficulty),
     players: String(raw.players ?? "1–10"),
-    targetAudience: String(raw.targetAudience ?? "Everyone"),
+    // Not stated (absent or null) is an empty string, never an invented
+    // audience. The Define form then asks the user to fill it in.
+    targetAudience:
+      typeof raw.targetAudience === "string" ? raw.targetAudience : "",
     status,
     progress:
       status === "ready" || status === "exported"
@@ -487,6 +495,51 @@ export const backendApi = {
       request<JsonRecord>(
         `/projects/${encodeURIComponent(projectId)}/generation/${encodeURIComponent(executionId)}/status`,
       ),
+  },
+
+  claudeCode: {
+    status: (projectId: string) =>
+      request<ClaudeCodeStatus>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/status`,
+      ),
+    start: (
+      projectId: string,
+      input: { mode: "create" } | { mode: "modify"; instructions: string },
+    ) =>
+      request<ClaudeCodeTask>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/tasks`,
+        json("POST", input),
+      ),
+    tasks: (projectId: string) =>
+      request<ClaudeCodeTask[]>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/tasks`,
+      ),
+    cancel: (projectId: string, taskId: string) =>
+      request<unknown>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/tasks/${encodeURIComponent(taskId)}/cancel`,
+        json("POST", {}),
+      ),
+    retry: (projectId: string, taskId: string) =>
+      request<ClaudeCodeTask>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/tasks/${encodeURIComponent(taskId)}/retry`,
+        json("POST", {}),
+      ),
+    log: (projectId: string, taskId: string) =>
+      request<{ taskId: string; lines: string[]; totalLines: number }>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/tasks/${encodeURIComponent(taskId)}/log`,
+      ),
+    files: (projectId: string) =>
+      request<{
+        files: ClaudeCodeFile[];
+        truncated: boolean;
+        oversized: string[];
+      }>(`/projects/${encodeURIComponent(projectId)}/claude-code/files`),
+    fileContent: (projectId: string, path: string) =>
+      request<{ path: string; sizeBytes: number; content: string }>(
+        `/projects/${encodeURIComponent(projectId)}/claude-code/files/content?path=${encodeURIComponent(path)}`,
+      ),
+    eventsUrl: (projectId: string, taskId: string) =>
+      `${API_BASE_URL}/projects/${encodeURIComponent(projectId)}/claude-code/tasks/${encodeURIComponent(taskId)}/events`,
   },
 
   workspace: {

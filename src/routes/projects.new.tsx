@@ -22,6 +22,9 @@ import { useWorkspace } from "@/contexts/WorkspaceContext";
 import { backendApi } from "@/services/backendApi";
 import { parseProjectDraftSearch } from "@/lib/projectDraftSearch";
 
+/** Shown in optional selects when the user has not chosen a value. */
+const NOT_STATED = "Not specified";
+
 export const Route = createFileRoute("/projects/new")({
   head: () => ({ meta: [{ title: "New Project — Roblox AI Studio" }] }),
   validateSearch: parseProjectDraftSearch,
@@ -70,9 +73,10 @@ function NewProjectPage() {
   const [gameType, setGameType] = useState<string>(GAME_TYPES[0]);
   const [description, setDescription] = useState(search.prompt ?? "");
   const [genre, setGenre] = useState<GameGenre>(search.genre ?? "Simulator");
-  const [difficulty, setDifficulty] = useState<Difficulty>("Medium");
-  const [players, setPlayers] = useState<string>(PLAYER_COUNTS[2]);
-  const [audience, setAudience] = useState<string>(TARGET_AUDIENCES[3]);
+  // "" means the user has not chosen a value. It is sent as absent, never as a default.
+  const [difficulty, setDifficulty] = useState<Difficulty | "">("");
+  const [players, setPlayers] = useState<string>("");
+  const [audience, setAudience] = useState<string>("");
   const [loading, setLoading] = useState(false);
 
   const onSubmit = async (e: React.FormEvent) => {
@@ -88,9 +92,9 @@ function NewProjectPage() {
         gameType,
         description: description.trim(),
         genre,
-        difficulty,
-        players,
-        targetAudience: audience,
+        difficulty: difficulty || undefined,
+        players: players || undefined,
+        targetAudience: audience || undefined,
       });
       const startedAt = new Date().toISOString();
       setRun({
@@ -201,9 +205,15 @@ function NewProjectPage() {
               <SelectField
                 id="difficulty"
                 label="Difficulty"
-                value={difficulty}
-                onChange={(e) => setDifficulty(e.target.value as Difficulty)}
-                options={DIFFICULTIES}
+                value={difficulty || NOT_STATED}
+                onChange={(e) =>
+                  setDifficulty(
+                    e.target.value === NOT_STATED
+                      ? ""
+                      : (e.target.value as Difficulty),
+                  )
+                }
+                options={[NOT_STATED, ...DIFFICULTIES]}
               />
             </div>
 
@@ -211,16 +221,24 @@ function NewProjectPage() {
               <SelectField
                 id="players"
                 label="Players"
-                value={players}
-                onChange={(e) => setPlayers(e.target.value)}
-                options={PLAYER_COUNTS}
+                value={players || NOT_STATED}
+                onChange={(e) =>
+                  setPlayers(
+                    e.target.value === NOT_STATED ? "" : e.target.value,
+                  )
+                }
+                options={[NOT_STATED, ...PLAYER_COUNTS]}
               />
               <SelectField
                 id="target-audience"
                 label="Target audience"
-                value={audience}
-                onChange={(e) => setAudience(e.target.value)}
-                options={TARGET_AUDIENCES}
+                value={audience || NOT_STATED}
+                onChange={(e) =>
+                  setAudience(
+                    e.target.value === NOT_STATED ? "" : e.target.value,
+                  )
+                }
+                options={[NOT_STATED, ...TARGET_AUDIENCES]}
               />
             </div>
 

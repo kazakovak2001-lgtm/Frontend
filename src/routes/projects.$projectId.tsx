@@ -58,6 +58,13 @@ type WorkspaceSearch = {
   window?: GameCreationWindow;
 };
 
+/**
+ * "Definition intelligence" (Knowledge, Concept/Architect/Domain, Memory) is
+ * hidden from the Define stage: its results are not stored in the project and
+ * Claude Code does not read them. Set to true to show it again.
+ */
+const SHOW_DEFINITION_INTELLIGENCE = false;
+
 export const Route = createFileRoute("/projects/$projectId")({
   validateSearch: (search: Record<string, unknown>): WorkspaceSearch => ({
     // Legacy deep links used the backend stage names.
@@ -344,16 +351,12 @@ function ProjectWorkspacePage() {
   const startGeneration = async () => {
     setBusy("generate");
     try {
-      const result = await backendApi.ai.startGeneration(project.id);
-      setRun({
-        projectId: project.id,
-        executionId: result.executionId,
-        status: result.status,
-        startedAt: new Date().toISOString(),
-      });
+      // Build runs Claude Code as the generation engine. The task is durable on
+      // the backend and its progress is streamed in the Build stage.
+      await backendApi.claudeCode.start(project.id, { mode: "create" });
       await Promise.all([refreshProjects(), refreshWorkspace()]);
       await selectStage("build");
-      toast.success("Generation started.");
+      toast.success("Claude Code generation started.");
     } catch (error) {
       toast.error(error instanceof Error ? error.message : "Generation failed");
     } finally {
@@ -553,6 +556,7 @@ function ProjectWorkspacePage() {
                 onWindowChange={(next) => void selectWindow(next)}
                 onSaveDesign={saveDesign}
                 onDraftChange={handleDraftChange}
+                onContinueToBuild={() => void selectStage("build")}
               />
             </main>
           </div>
@@ -570,22 +574,18 @@ function ProjectWorkspacePage() {
             chatPinned={isDesktopViewport}
             stage={activeStage}
             briefTools={
-              <WorkspaceModules project={project} stage="define" compact />
+              SHOW_DEFINITION_INTELLIGENCE ? (
+                <WorkspaceModules project={project} stage="define" compact />
+              ) : undefined
             }
-            blockerCount={buildWorkspaceBlockers(workspaceData).length}
             rail={
               <WorkspaceContextRail
-                activeStage={activeStage}
                 projectStatus={project.status}
                 runStatus={activeRun?.status}
                 progress={progress}
                 currentStep={realtime.snapshot.currentStep}
                 realtimeConnected={realtime.snapshot.connected}
                 workspace={workspaceData}
-                recentActivity={realtime.logs}
-                refreshing={workspaceRefreshing}
-                onRefresh={() => void refreshWorkspace()}
-                onStageChange={(nextStage) => void selectStage(nextStage)}
               />
             }
           />
