@@ -267,7 +267,7 @@ async function inspectViewport(browserInstance, testCase) {
         'nav[aria-label="Project workflow"]',
       );
       const contextRail = document.querySelector(
-        'aside[aria-label="Workspace context"]',
+        'aside[aria-label="Workspace status"]',
       );
       const stageCanvas = document.querySelector(
         'section[aria-labelledby$="-stage-title"]',
