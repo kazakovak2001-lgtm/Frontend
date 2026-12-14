@@ -11,6 +11,7 @@ import {
   isTaskActive,
   latestTask,
   type ClaudeCodeFile,
+  type ClaudeCodeProgress,
   type ClaudeCodeStatus,
   type ClaudeCodeTask,
   type FileTreeNode,
@@ -25,9 +26,11 @@ const LIVE_PROGRESS_LIMIT = 200;
 export function ClaudeCodePanel({
   projectId,
   onTaskFinished,
+  onProgressChange,
 }: {
   projectId: string;
   onTaskFinished?: () => void;
+  onProgressChange?: (progress: ClaudeCodeProgress) => void;
 }) {
   const [status, setStatus] = useState<ClaudeCodeStatus>();
   const [tasks, setTasks] = useState<ClaudeCodeTask[]>([]);
@@ -123,6 +126,11 @@ export function ClaudeCodePanel({
     // The task id is the identity of the stream.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [projectId, current?.taskId, current?.status]);
+
+  // Tell the parent what is running so the run summary above can show it.
+  useEffect(() => {
+    onProgressChange?.({ task: current, liveProgress });
+  }, [current, liveProgress, onProgressChange]);
 
   const fileTree = useMemo(() => buildFileTree(files), [files]);
 

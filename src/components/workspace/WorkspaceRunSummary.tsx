@@ -8,6 +8,10 @@ import { Card } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import type { WorkspaceExecution } from "@/services/workspaceReadModel";
 import { summarizeRun } from "@/components/workspace/workspaceRun";
+import {
+  describeTaskStatus,
+  type ClaudeCodeProgress,
+} from "@/components/workspace/claudeCodeModel";
 import { cn } from "@/lib/utils";
 
 const TONE_ICON = {
@@ -29,20 +33,45 @@ export function WorkspaceRunSummary({
   progress,
   currentStep,
   latestExecution,
+  claudeProgress,
 }: {
   projectStatus: string;
   runStatus?: string;
   progress: number;
   currentStep?: string;
   latestExecution?: WorkspaceExecution;
+  claudeProgress?: ClaudeCodeProgress;
 }) {
   const status = runStatus ?? latestExecution?.status ?? projectStatus;
-  const run = summarizeRun({
+  const legacy = summarizeRun({
     status,
     progress,
     currentStep,
     execution: latestExecution,
   });
+  // A Claude Code task, when there is one, is the run the user started.
+  const task = claudeProgress?.task;
+  const lastLine = claudeProgress?.liveProgress.at(-1);
+  const run = task
+    ? {
+        ...legacy,
+        tone:
+          task.status === "running"
+            ? ("active" as const)
+            : task.status === "succeeded"
+              ? ("success" as const)
+              : task.status === "failed" || task.status === "timed_out"
+                ? ("failed" as const)
+                : ("idle" as const),
+        headline:
+          task.status === "running"
+            ? "Claude Code is building the game"
+            : `Claude Code build: ${describeTaskStatus(task.status).label.toLowerCase()}`,
+        detail:
+          task.status === "running" ? (lastLine ?? "Starting…") : undefined,
+        percent: undefined,
+      }
+    : legacy;
   const stepLabel =
     run.stepsTotal > 0 ? `${run.stepsDone} of ${run.stepsTotal} steps` : null;
 

@@ -1,3 +1,4 @@
+import { useState } from "react";
 import {
   ChevronDown,
   Download,
@@ -36,6 +37,7 @@ import {
 } from "@/services/workspaceStudioBridgeFields";
 import type { Agent, Project } from "@/types";
 import { ClaudeCodePanel } from "@/components/workspace/ClaudeCodePanel";
+import type { ClaudeCodeProgress } from "@/components/workspace/claudeCodeModel";
 import { ArrowRight } from "lucide-react";
 import { summarizeBrief } from "@/services/projectDesignForm";
 import { cn } from "@/lib/utils";
@@ -101,6 +103,9 @@ export function WorkspaceStageCanvas({
   /** Opens the Build stage. Used by the Define "next step" card. */
   onContinueToBuild?: () => void;
 }) {
+  const [claudeProgress, setClaudeProgress] = useState<ClaudeCodeProgress>({
+    liveProgress: [],
+  });
   const manifest = workspace?.manifest;
   const readiness = workspace?.readiness;
   const history = workspace?.history ?? [];
@@ -169,13 +174,17 @@ export function WorkspaceStageCanvas({
         title="Generate the experience"
         description="Track the active execution, agent activity and live pipeline events."
       >
-        <ClaudeCodePanel projectId={project.id} />
         <WorkspaceRunSummary
           projectStatus={project.status}
           runStatus={activeRunStatus}
           progress={progress}
           currentStep={currentStep}
           latestExecution={workspace?.latestExecution}
+          claudeProgress={claudeProgress}
+        />
+        <ClaudeCodePanel
+          projectId={project.id}
+          onProgressChange={setClaudeProgress}
         />
 
         <WorkspaceAgentPipeline agents={agents} />

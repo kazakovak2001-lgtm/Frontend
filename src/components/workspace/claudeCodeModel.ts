@@ -172,3 +172,9 @@ export function canStartBuild(
   }
   return { allowed: true, reason: null };
 }
+
+/** What the build stage shows about the Claude Code run: the latest task and its live progress lines. */
+export interface ClaudeCodeProgress {
+  task?: ClaudeCodeTask;
+  liveProgress: string[];
+}
