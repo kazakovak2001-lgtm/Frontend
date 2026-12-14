@@ -124,7 +124,7 @@ const cases = [
     // hidden (SHOW_DEFINITION_INTELLIGENCE is false). Define's own window tabs
     // are the stable control on this stage.
     expectedTab: "Map & Environment",
-    workflowRows: 1,
+    workflowRows: 2,
     contextPlacement: "side",
   },
   {
