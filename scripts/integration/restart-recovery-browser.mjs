@@ -216,6 +216,9 @@ try {
   await page
     .getByLabel("Important design constraints (one per line)")
     .fill("Mobile-first traversal");
+  // The concept form requires a target audience; the new-project form no
+  // longer pre-fills one, so the fixture states it explicitly.
+  await page.locator("#gc-audience").fill("Everyone");
   await page.getByRole("button", { name: "Save Game Concept" }).click();
   await page
     .locator("#game-creation-panel-concept")
