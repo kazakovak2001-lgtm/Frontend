@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Code2, FolderTree, Globe2, Play, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -12,6 +12,11 @@ import { useProjects } from "@/contexts/ProjectsContext";
 import { backendApi } from "@/services/backendApi";
 import { cn } from "@/lib/utils";
 import type { Project } from "@/types";
+import type { ClaudeCodeFile, FileTreeNode } from "@/components/workspace/claudeCodeModel";
+import {
+  playtestExplorerState,
+  type PlaytestExplorerState,
+} from "@/components/workspace/playtestExplorerModel";
 
 export const Route = createFileRoute("/projects_/$projectId/playtest")({
   head: () => ({ meta: [{ title: "Playtest — Roblox AI Studio" }] }),
@@ -20,13 +25,6 @@ export const Route = createFileRoute("/projects_/$projectId/playtest")({
 
 type ViewMode = "split" | "code" | "world";
 type LogLine = { at: string; level: "info" | "ok" | "error"; text: string };
-
-const EXPLORER = [
-  { name: "Workspace", children: ["Zones", "Spawn", "Props"] },
-  { name: "ServerScriptService", children: ["GameLoop", "Economy"] },
-  { name: "ReplicatedStorage", children: ["Config", "Remotes"] },
-  { name: "StarterGui", children: ["Hud", "Shop"] },
-];
 
 const SAMPLE_SCRIPT = `-- Scratchpad (not executed): sketch ideas here.
 local Players = game:GetService("Players")
@@ -76,6 +74,37 @@ function PlaytestPage() {
       text: "Ready. Runs use the backend simulation, not the Roblox engine.",
     },
   ]);
+
+  const [explorer, setExplorer] = useState<{
+    loading: boolean;
+    error: boolean;
+    files?: ClaudeCodeFile[];
+    truncated?: boolean;
+  }>({ loading: true, error: false });
+
+  // The Explorer shows the files the backend lists for this project. Nothing
+  // else is drawn as project content.
+  useEffect(() => {
+    let cancelled = false;
+    setExplorer({ loading: true, error: false });
+    backendApi.claudeCode
+      .files(projectId)
+      .then((listing) => {
+        if (!cancelled)
+          setExplorer({
+            loading: false,
+            error: false,
+            files: listing.files,
+            truncated: listing.truncated,
+          });
+      })
+      .catch(() => {
+        if (!cancelled) setExplorer({ loading: false, error: true });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
 
   const push = useCallback(
     (level: LogLine["level"], text: string) =>
@@ -190,21 +219,7 @@ function PlaytestPage() {
           <p className="mb-2 flex items-center gap-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
             <FolderTree className="h-3.5 w-3.5" /> Explorer
           </p>
-          <ul className="space-y-2 text-sm">
-            {EXPLORER.map((node) => (
-              <li key={node.name}>
-                <span className="font-medium">{node.name}</span>
-                <ul className="ml-3 mt-1 space-y-0.5 border-l border-border/60 pl-3 text-muted-foreground">
-                  {node.children.map((c) => (
-                    <li key={c}>{c}</li>
-                  ))}
-                </ul>
-              </li>
-            ))}
-          </ul>
-          <p className="mt-3 text-[11px] text-muted-foreground">
-            Static outline — not read from the generated package.
-          </p>
+          <ExplorerContent state={playtestExplorerState(explorer)} />
         </Card>
 
         <div
@@ -262,6 +277,8 @@ function PlaytestPage() {
         </Card>
       </div>
 
+      <ChangeRequestCard projectId={projectId} />
+
       <Card className="mt-4 border-border/60 bg-black/40 p-0">
         <div className="border-b border-border/60 px-3 py-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">
           Output
@@ -285,6 +302,104 @@ function PlaytestPage() {
         </ul>
       </Card>
     </AppLayout>
+  );
+}
+
+function ChangeRequestCard({ projectId }: { projectId: string }) {
+  const [text, setText] = useState("");
+  const [busy, setBusy] = useState(false);
+
+  const submit = async () => {
+    setBusy(true);
+    try {
+      await backendApi.claudeCode.start(projectId, { mode: "modify", instructions: text.trim() });
+      setText("");
+      toast.success("Change request started. Follow its progress in Workspace.");
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Change request failed");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return (
+    <Card className="mt-4 space-y-3 border-border/60 bg-card/50 p-4">
+      <div>
+        <h2 className="font-semibold">Request a change</h2>
+        <p className="text-xs text-muted-foreground">
+          Claude Code modifies the existing project in place. This playtest is a browser preview, not
+          Roblox Studio runtime testing.
+        </p>
+      </div>
+      <Textarea
+        aria-label="Change request"
+        value={text}
+        maxLength={8000}
+        placeholder="For example: fix the checkpoint that does not save progress."
+        onChange={(event) => setText(event.target.value)}
+      />
+      <div className="flex flex-wrap items-center gap-3">
+        <Button onClick={submit} disabled={busy || text.trim().length === 0}>
+          Send to Claude Code
+        </Button>
+        <Link
+          to="/projects/$projectId"
+          params={{ projectId }}
+          search={{ stage: "build" }}
+          className="text-sm underline-offset-2 hover:underline"
+        >
+          Open Workspace
+        </Link>
+      </div>
+    </Card>
+  );
+}
+
+function ExplorerContent({ state }: { state: PlaytestExplorerState }) {
+  if (state.kind === "loading") {
+    return <p className="text-xs text-muted-foreground">Loading project files…</p>;
+  }
+  if (state.kind === "error") {
+    return (
+      <p role="alert" className="text-xs text-destructive">
+        Project files could not be loaded.
+      </p>
+    );
+  }
+  if (state.kind === "empty") {
+    return (
+      <p className="text-xs text-muted-foreground">
+        No generated files yet. Build the project in Workspace to see its files here.
+      </p>
+    );
+  }
+  return (
+    <>
+      <ExplorerNodes nodes={state.tree} />
+      <p className="mt-3 text-[11px] text-muted-foreground">
+        {state.fileCount} file{state.fileCount === 1 ? "" : "s"} from the generated package
+        {state.truncated ? " (list truncated)" : ""}.
+      </p>
+    </>
+  );
+}
+
+function ExplorerNodes({ nodes }: { nodes: FileTreeNode[] }) {
+  return (
+    <ul className="space-y-0.5 text-sm">
+      {nodes.map((node) => (
+        <li key={node.path}>
+          <span className={node.kind === "directory" ? "font-medium" : "text-muted-foreground"}>
+            {node.name}
+          </span>
+          {node.kind === "directory" && node.children.length > 0 && (
+            <div className="ml-3 mt-0.5 border-l border-border/60 pl-3">
+              <ExplorerNodes nodes={node.children} />
+            </div>
+          )}
+        </li>
+      ))}
+    </ul>
   );
 }
 

@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/StatusBadge";
 import { CoverGeneratorDialog } from "@/components/projects/CoverGeneratorDialog";
 import type { Project } from "@/types";
+import { projectFacts } from "@/components/workspace/projectFacts";
 
 /**
  * Single top bar of the workspace: identity on the left, the workflow stepper
@@ -48,6 +49,11 @@ export function WorkspaceTopBar({
           {project.name}
         </h1>
         <StatusBadge status={project.status} />
+        {projectFacts(project).length > 0 && (
+          <span className="hidden min-w-0 truncate text-xs text-muted-foreground xl:inline">
+            {projectFacts(project).join(" · ")}
+          </span>
+        )}
         {isGenerating && (
           <span className="shrink-0 text-xs font-medium tabular-nums text-primary">
             {Math.max(0, Math.min(Math.round(progress), 100))}%

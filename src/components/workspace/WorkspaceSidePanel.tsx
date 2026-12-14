@@ -3,7 +3,6 @@ import { cn } from "@/lib/utils";
 import { ChatPanel } from "@/components/chat/ChatPanel";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { WORKSPACE_STAGE_TOOLS } from "@/components/workspace/workspaceStageTools";
-import { formatReadinessTabLabel } from "@/components/workspace/workspaceLogic";
 import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
 import type { Project } from "@/types";
 
@@ -21,14 +20,12 @@ import type { Project } from "@/types";
 export function WorkspaceSidePanel({
   project,
   chatPinned,
-  blockerCount,
   rail,
   stage,
   briefTools,
 }: {
   project: Project;
   chatPinned: boolean;
-  blockerCount: number;
   rail: ReactNode;
   stage: WorkspaceStage;
   /** Tools that improve the brief; shown only on the Define stage. */
@@ -83,9 +80,7 @@ export function WorkspaceSidePanel({
             </TabsTrigger>
           )}
           <TabsTrigger value="readiness" className="truncate px-2">
-            {hasBrief
-              ? `Readiness${blockerCount > 0 ? ` (${blockerCount})` : ""}`
-              : formatReadinessTabLabel(blockerCount)}
+            Status
           </TabsTrigger>
         </TabsList>
         <TabsContent

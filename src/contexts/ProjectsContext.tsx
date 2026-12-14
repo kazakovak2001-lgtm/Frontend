@@ -6,14 +6,30 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import type { Project } from "@/types";
+import type { Difficulty, Project } from "@/types";
 import { backendApi } from "@/services/backendApi";
 import { useAuth } from "@/contexts/AuthContext";
 
+/**
+ * Optional fields are sent only when the user chose them. An absent value is
+ * "not stated", not a requirement, and must not be filled with a default here.
+ */
 export type NewProjectInput = Omit<
   Project,
-  "id" | "status" | "progress" | "createdAt" | "updatedAt" | "thumbnailHue"
->;
+  | "id"
+  | "status"
+  | "progress"
+  | "createdAt"
+  | "updatedAt"
+  | "thumbnailHue"
+  | "difficulty"
+  | "players"
+  | "targetAudience"
+> & {
+  difficulty?: Difficulty;
+  players?: string;
+  targetAudience?: string;
+};
 
 interface ProjectsContextValue {
   projects: Project[];

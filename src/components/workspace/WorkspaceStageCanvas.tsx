@@ -35,7 +35,9 @@ import {
   type StudioBridgeFieldKey,
 } from "@/services/workspaceStudioBridgeFields";
 import type { Agent, Project } from "@/types";
-import { formatDate } from "@/utils/format";
+import { ClaudeCodePanel } from "@/components/workspace/ClaudeCodePanel";
+import { ArrowRight } from "lucide-react";
+import { summarizeBrief } from "@/services/projectDesignForm";
 import { cn } from "@/lib/utils";
 
 // Map UI stage names to workspace module stages for backend compatibility
@@ -71,6 +73,7 @@ export function WorkspaceStageCanvas({
   onWindowChange,
   onSaveDesign,
   onDraftChange,
+  onContinueToBuild,
 }: {
   activeStage: WorkspaceStage;
   project: Project;
@@ -95,6 +98,8 @@ export function WorkspaceStageCanvas({
   onWindowChange: (next: GameCreationWindow) => void;
   onSaveDesign: (patch: Partial<Project>) => Promise<void>;
   onDraftChange?: (draft: DesignDraft) => void;
+  /** Opens the Build stage. Used by the Define "next step" card. */
+  onContinueToBuild?: () => void;
 }) {
   const manifest = workspace?.manifest;
   const readiness = workspace?.readiness;
@@ -132,74 +137,24 @@ export function WorkspaceStageCanvas({
               onDraftChange={onDraftChange}
             />
 
-            <details className="group rounded-xl border border-border/60 bg-card/30">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-2 px-4 py-3 text-sm font-medium">
-                Project details
-                <span className="text-xs font-normal text-muted-foreground">
-                  Set when the project was created
-                </span>
-              </summary>
-              <div className="grid gap-4 p-4 pt-0 sm:grid-cols-2 xl:grid-cols-4">
-                {[
-                  { label: "Game type", value: project.gameType },
-                  { label: "Difficulty", value: project.difficulty },
-                  { label: "Players", value: project.players },
-                  { label: "Created", value: formatDate(project.createdAt) },
-                  { label: "Updated", value: formatDate(project.updatedAt) },
-                  {
-                    label: "Conversations",
-                    value: String(workspace?.conversations.length ?? 0),
-                  },
-                ].map((item) => (
-                  <Card
-                    key={item.label}
-                    className="border-border/60 bg-card/50 p-4"
-                  >
-                    <p className="text-xs text-muted-foreground">
-                      {item.label}
+            {summarizeBrief(project).filled === summarizeBrief(project).total &&
+              onContinueToBuild && (
+                <Card className="flex flex-wrap items-center justify-between gap-3 border-border/60 bg-card/50 p-5">
+                  <div>
+                    <p className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                      Next step
                     </p>
-                    <p className="mt-1 truncate font-medium">
-                      {item.value || "Not set"}
+                    <p className="mt-1 font-semibold">Brief is complete</p>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      All key fields are saved. Continue to Build to generate the game with Claude Code.
                     </p>
-                  </Card>
-                ))}
-              </div>
-            </details>
-
-            <Card className="border-border/60 bg-card/50 p-5">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h2 className="font-semibold">Persisted blueprint</h2>
-                  <p className="mt-1 text-sm text-muted-foreground">
-                    Canonical project definition loaded from the backend export
-                    boundary.
-                  </p>
-                </div>
-                <Badge
-                  variant="outline"
-                  className={
-                    readiness?.hasBlueprint
-                      ? "border-success/40 text-success"
-                      : "border-warning/40 text-warning"
-                  }
-                >
-                  {readiness?.hasBlueprint ? "Available" : "Not generated"}
-                </Badge>
-              </div>
-              {manifest?.blueprint ? (
-                <dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2">
-                  <DataField label="Status" value={manifest.blueprint.status} />
-                  <DataField
-                    label="Version"
-                    value={String(manifest.blueprint.version)}
-                  />
-                </dl>
-              ) : (
-                <p className="mt-4 rounded-xl border border-dashed border-border/60 p-5 text-sm text-muted-foreground">
-                  Start generation to create the durable project blueprint.
-                </p>
+                  </div>
+                  <Button onClick={onContinueToBuild}>
+                    Continue to Build <ArrowRight className="ml-1 h-4 w-4" />
+                  </Button>
+                </Card>
               )}
-            </Card>
+
           </div>
         </div>
       </StageSection>
@@ -214,6 +169,7 @@ export function WorkspaceStageCanvas({
         title="Generate the experience"
         description="Track the active execution, agent activity and live pipeline events."
       >
+        <ClaudeCodePanel projectId={project.id} />
         <WorkspaceRunSummary
           projectStatus={project.status}
           runStatus={activeRunStatus}
