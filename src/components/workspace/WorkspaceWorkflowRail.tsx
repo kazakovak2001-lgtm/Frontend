@@ -98,7 +98,7 @@ export function WorkspaceWorkflowRail({
 }) {
   return (
     <nav aria-label="Project workflow" className="min-w-0">
-      <ol className="flex flex-nowrap items-center gap-1 overflow-x-auto rounded-full border border-border/60 bg-card/50 p-1.5">
+      <ol className="flex flex-wrap items-center gap-1 rounded-full border border-border/60 bg-card/50 p-1.5">
         {STAGES.map((stage, index) => {
           const status = statuses[stage.id] ?? "idle";
           const selected = activeStage === stage.id;
