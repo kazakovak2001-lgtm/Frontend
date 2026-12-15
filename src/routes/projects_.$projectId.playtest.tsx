@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/EmptyState";
+import { GameViewport } from "@/runtime/GameViewport";
+import { DEMO_SCENE } from "@/runtime/demoScene";
 import { PageLoader } from "@/components/PageLoader";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { backendApi } from "@/services/backendApi";
@@ -233,14 +235,7 @@ function PlaytestPage() {
         >
           {view !== "code" && (
             <Card className="relative flex min-h-72 items-center justify-center overflow-hidden border-border/60 bg-gradient-to-br from-primary/10 to-background p-4">
-              <div className="text-center">
-                <Globe2 className="mx-auto h-10 w-10 text-primary/70" />
-                <p className="mt-3 text-sm font-medium">3D viewport</p>
-                <p className="mx-auto mt-1 max-w-xs text-xs text-muted-foreground">
-                  No renderer is connected. Use “Play” for a backend simulation,
-                  or open the project in Roblox Studio for real runtime.
-                </p>
-              </div>
+              <GameViewport source={DEMO_SCENE} />
             </Card>
           )}
           {view !== "world" && (
