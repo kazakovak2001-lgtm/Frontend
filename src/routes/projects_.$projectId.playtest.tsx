@@ -1,4 +1,11 @@
-import { lazy, Suspense, useCallback, useEffect, useState } from "react";
+import {
+  lazy,
+  Suspense,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Code2, FolderTree, Globe2, Play, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -17,6 +24,11 @@ const GameViewport = lazy(() =>
       })),
 );
 import { DEMO_SCENE } from "@/runtime/demoScene";
+import {
+  buildGameProgram,
+  isEmptyProgram,
+  type GameProgram,
+} from "@/runtime/gameProgram";
 import { PageLoader } from "@/components/PageLoader";
 import { useProjects } from "@/contexts/ProjectsContext";
 import { backendApi } from "@/services/backendApi";
@@ -48,13 +60,6 @@ end)
 `;
 
 const RUN_ACTIONS = [
-  {
-    label: "Playtest simulation",
-    text: "Play",
-    Icon: Play,
-    primary: true,
-    call: (project: Project) => backendApi.workspace.playtest(project),
-  },
   {
     label: "Game simulation",
     text: "Run server",
@@ -94,15 +99,23 @@ function PlaytestPage() {
     files?: ClaudeCodeFile[];
     truncated?: boolean;
   }>({ loading: true, error: false });
+  const [game, setGame] = useState<{
+    loading: boolean;
+    program: GameProgram | null;
+    failed: number;
+  }>({ loading: true, program: null, failed: 0 });
+  const [runKey, setRunKey] = useState(0);
 
-  // The Explorer shows the files the backend lists for this project. Nothing
-  // else is drawn as project content.
+  // The Explorer shows the files the backend lists for this project. The Luau
+  // files among them are the game the viewport runs. Nothing else is drawn as
+  // project content.
   useEffect(() => {
     let cancelled = false;
     setExplorer({ loading: true, error: false });
+    setGame({ loading: true, program: null, failed: 0 });
     backendApi.claudeCode
       .files(projectId)
-      .then((listing) => {
+      .then(async (listing) => {
         if (!cancelled)
           setExplorer({
             loading: false,
@@ -110,14 +123,50 @@ function PlaytestPage() {
             files: listing.files,
             truncated: listing.truncated,
           });
+        const luau = listing.files.filter((file) =>
+          /\.(lua|luau)$/i.test(file.path),
+        );
+        const loaded = await Promise.allSettled(
+          luau.map(async (file) => {
+            const { content } = await backendApi.claudeCode.fileContent(
+              projectId,
+              file.path,
+            );
+            return { path: file.path, content };
+          }),
+        );
+        if (cancelled) return;
+        const files = loaded.flatMap((result) =>
+          result.status === "fulfilled" ? [result.value] : [],
+        );
+        setGame({
+          loading: false,
+          program: buildGameProgram(files),
+          failed: loaded.length - files.length,
+        });
       })
       .catch(() => {
-        if (!cancelled) setExplorer({ loading: false, error: true });
+        if (!cancelled) {
+          setExplorer({ loading: false, error: true });
+          setGame({ loading: false, program: null, failed: 0 });
+        }
       });
     return () => {
       cancelled = true;
     };
   }, [projectId]);
+
+  // Play runs the project's own scripts. Without generated Luau the demo scene
+  // is shown instead, and the page says so.
+  const viewportProgram: GameProgram = useMemo(() => {
+    if (game.program && !isEmptyProgram(game.program)) return game.program;
+    return {
+      modules: [],
+      serverScripts: [{ name: "DemoScene", source: DEMO_SCENE }],
+      clientScripts: [],
+    };
+  }, [game.program]);
+  const usingDemo = game.program !== null && isEmptyProgram(game.program);
 
   const push = useCallback(
     (level: LogLine["level"], text: string) =>
@@ -180,18 +229,29 @@ function PlaytestPage() {
         </Button>
         <span className="px-2 text-sm font-medium">{project.name}</span>
         <div className="mx-1 h-5 w-px bg-border/60" />
-        {RUN_ACTIONS.map(({ label, text, Icon, primary, call }) => (
+        <Button
+          size="sm"
+          disabled={game.loading}
+          onClick={() => {
+            setRunKey((key) => key + 1);
+            push(
+              "info",
+              usingDemo
+                ? "Play: projekt nemá vygenerované skripty, spouštím ukázkovou scénu."
+                : `Play: spouštím ${viewportProgram.serverScripts.length + viewportProgram.clientScripts.length} skriptů a ${viewportProgram.modules.length} modulů v prohlížeči.`,
+            );
+          }}
+          className="bg-gradient-primary text-primary-foreground"
+        >
+          <Play className="mr-1 h-4 w-4" /> Play
+        </Button>
+        {RUN_ACTIONS.map(({ label, text, Icon, call }) => (
           <Button
             key={label}
             size="sm"
-            variant={primary ? undefined : "outline"}
+            variant="outline"
             disabled={busy}
             onClick={() => void run(label, () => call(project))}
-            className={
-              primary
-                ? "bg-gradient-primary text-primary-foreground"
-                : undefined
-            }
           >
             <Icon className="mr-1 h-4 w-4" /> {text}
           </Button>
@@ -250,7 +310,13 @@ function PlaytestPage() {
                   </div>
                 }
               >
-                <GameViewport source={DEMO_SCENE} />
+                {game.loading ? (
+                  <div className="flex h-full min-h-72 w-full items-center justify-center text-sm">
+                    Načítám skripty projektu…
+                  </div>
+                ) : (
+                  <GameViewport program={viewportProgram} runKey={runKey} />
+                )}
               </Suspense>
             </Card>
           )}
