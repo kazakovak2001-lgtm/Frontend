@@ -392,10 +392,19 @@ export const backendApi = {
         `/platform/users/${encodeURIComponent(id)}/preferences`,
         json("PUT", preferences),
       ),
-    async delete(id: string, confirmationCode: string) {
+    /**
+     * `password` is the account's current password, sent in the body only. The
+     * backend does not verify it yet, so it is optional here and omitted when
+     * absent; a later backend release will require it. Sending it ahead of
+     * that release keeps the deployment order safe in both directions.
+     */
+    async delete(id: string, confirmationCode: string, password?: string) {
       return request<{ deleted: boolean; apiKeysRevoked: number }>(
         `/platform/users/${encodeURIComponent(id)}`,
-        json("DELETE", { confirmationCode }),
+        json("DELETE", {
+          confirmationCode,
+          ...(password !== undefined ? { password } : {}),
+        }),
       );
     },
   },

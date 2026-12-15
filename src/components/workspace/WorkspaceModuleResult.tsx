@@ -1,5 +1,7 @@
 import { ChevronDown } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
+import { WorkspaceQualityReport } from "@/components/workspace/WorkspaceQualityReport";
+import { parseQualityResult } from "@/components/workspace/qualityReport";
 import { summarizeWorkspaceResult } from "@/components/workspace/workspaceLogic";
 
 /**
@@ -8,10 +10,12 @@ import { summarizeWorkspaceResult } from "@/components/workspace/workspaceLogic"
  * inspector instead of being the primary user interface.
  */
 export function WorkspaceModuleResult({ data }: { data: unknown }) {
-  const highlights = summarizeWorkspaceResult(data);
+  const quality = parseQualityResult(data);
+  const highlights = quality ? [] : summarizeWorkspaceResult(data);
 
   return (
     <div className="space-y-3">
+      {quality && <WorkspaceQualityReport view={quality} />}
       <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
         {highlights.map((highlight) => (
           <div
