@@ -1,5 +1,9 @@
 import type { ChatMessage, Project, User } from "@/types";
 import type {
+  ProductPlanConceptInput,
+  ProductPlanRecord,
+} from "@/types/productPlan";
+import type {
   ClaudeCodeFile,
   ClaudeCodeStatus,
   ClaudeCodeTask,
@@ -444,6 +448,18 @@ export const backendApi = {
       ),
     export: (id: string) =>
       request<JsonRecord>(`/projects/${encodeURIComponent(id)}/export`),
+    /** GET resolves with null when the project has no plan yet. */
+    productPlan: {
+      get: (id: string) =>
+        request<ProductPlanRecord | null>(
+          `/projects/${encodeURIComponent(id)}/product-plan`,
+        ),
+      create: (id: string, concept: ProductPlanConceptInput) =>
+        request<ProductPlanRecord>(
+          `/projects/${encodeURIComponent(id)}/product-plan`,
+          json("POST", { concept }),
+        ),
+    },
   },
 
   ai: {

@@ -22,6 +22,7 @@ import { WorkspaceAgentPipeline } from "@/components/workspace/WorkspaceAgentPip
 import { WorkspaceModules } from "@/components/workspace/WorkspaceModules";
 import { StudioDeliveryChecklist } from "@/components/workspace/StudioDeliveryChecklist";
 import { WorkspaceRepairPanel } from "@/components/workspace/WorkspaceRepairPanel";
+import { ProductPlanPanel } from "@/components/workspace/ProductPlanPanel";
 import { WorkspaceRunSummary } from "@/components/workspace/WorkspaceRunSummary";
 import type { WorkspaceStage } from "@/components/workspace/WorkspaceWorkflowRail";
 import type { WorkspaceReadModel } from "@/services/workspaceReadModel";
@@ -142,6 +143,8 @@ export function WorkspaceStageCanvas({
               onSave={onSaveDesign}
               onDraftChange={onDraftChange}
             />
+
+            <ProductPlanPanel project={project} />
 
             {summarizeBrief(project).filled === summarizeBrief(project).total &&
               onContinueToBuild && (
