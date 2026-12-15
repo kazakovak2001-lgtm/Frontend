@@ -57,6 +57,10 @@ export function ProductPlanPanel({ project }: { project: Project }) {
     setState({ kind: "loading" });
     try {
       const record = await backendApi.projects.productPlan.get(project.id);
+      if (!record) {
+        setState({ kind: "missing" });
+        return;
+      }
       setState({ kind: "ready", record });
     } catch (error) {
       if (error instanceof BackendApiError && error.status === 404) {

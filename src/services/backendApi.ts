@@ -439,10 +439,10 @@ export const backendApi = {
       ),
     export: (id: string) =>
       request<JsonRecord>(`/projects/${encodeURIComponent(id)}/export`),
-    /** GET rejects with BackendApiError status 404 when no plan exists yet. */
+    /** GET resolves with null when the project has no plan yet. */
     productPlan: {
       get: (id: string) =>
-        request<ProductPlanRecord>(
+        request<ProductPlanRecord | null>(
           `/projects/${encodeURIComponent(id)}/product-plan`,
         ),
       create: (id: string, concept: ProductPlanConceptInput) =>
