@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { backendApi } from "@/services/backendApi";
 import type { ClaudeCodeStatus } from "@/components/workspace/claudeCodeModel";
@@ -148,6 +149,8 @@ function OrchestratorView({
 }) {
   const [status, setStatus] = useState<ClaudeCodeStatus | null>(null);
   const [statusFailed, setStatusFailed] = useState(false);
+  const [launching, setLaunching] = useState(false);
+  const [launchNote, setLaunchNote] = useState<string | null>(null);
 
   useEffect(() => {
     let cancelled = false;
@@ -165,6 +168,22 @@ function OrchestratorView({
   }, [projectId]);
 
   const engine = engineLabel(status, statusFailed);
+  const canLaunch = status?.enabled === true && status.state === "ready";
+
+  const launch = async () => {
+    setLaunching(true);
+    setLaunchNote(null);
+    try {
+      await backendApi.claudeCode.start(projectId, { mode: "create" });
+      setLaunchNote("Úloha spuštěna. Průběh se zobrazí u jednotlivých agentů.");
+    } catch (error) {
+      setLaunchNote(
+        error instanceof Error ? error.message : "Spuštění se nepodařilo.",
+      );
+    } finally {
+      setLaunching(false);
+    }
+  };
   const order =
     plan.stageOrder.length > 0 ? plan.stageOrder : Object.keys(AGENT_ROLES);
 
@@ -178,10 +197,21 @@ function OrchestratorView({
             Claude Code. Karty níže jsou plánované role, ne spuštění agentů.
           </p>
         </div>
-        <Badge variant="outline" className={TONE[engine.tone]}>
-          Engine: {engine.text}
-        </Badge>
+        <div className="flex flex-wrap items-center gap-2">
+          <Badge variant="outline" className={TONE[engine.tone]}>
+            Engine: {engine.text}
+          </Badge>
+          <Button onClick={launch} disabled={!canLaunch || launching}>
+            Build with Claude Code
+          </Button>
+        </div>
       </div>
+
+      {launchNote ? (
+        <p className="text-sm text-muted-foreground" role="status">
+          {launchNote}
+        </p>
+      ) : null}
 
       <ol className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-3">
         {order.map((stage, index) => {
