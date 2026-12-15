@@ -12,6 +12,7 @@
  * with a Luau error instead of silently doing nothing.
  */
 import { LuauState } from "luau-web";
+import type { GuiElement } from "./guiLayout.ts";
 
 export interface NodeView {
   id: number;
@@ -31,6 +32,8 @@ export interface RuntimeSession {
   nodes: () => Promise<NodeView[]>;
   /** Live nodes below the workspace. */
   gameNodes: () => Promise<NodeView[]>;
+  /** Every GUI element below a ScreenGui, parents before children. */
+  gui: () => Promise<GuiElement[]>;
   run: (source: string, chunkName: string) => Promise<unknown[]>;
   /** Moves the simulated character; parts it newly overlaps get their Touched event. */
   /** Adds a player; the first one joined is the LocalPlayer and gets a character. */
@@ -470,13 +473,38 @@ local function number(value)
   return 0
 end
 
+-- Primitive view of a GUI node. UDim2 values are read as scale and offset pairs;
+-- anything else in those slots reads as zero.
+local function udim(value)
+  if type(value) == "table" and type(value.X) == "table" and type(value.Y) == "table" then
+    return number(value.X.Scale), number(value.X.Offset), number(value.Y.Scale), number(value.Y.Offset)
+  end
+  return 0, 0, 0, 0
+end
+
+local function guiSnapshot(id)
+  local d = nodes[id]
+  local text = d.Text
+  if type(text) ~= "string" then
+    text = ""
+  end
+  local tc = d.TextColor3 or { R = 1, G = 1, B = 1 }
+  local bc = d.BackgroundColor3 or { R = 1, G = 1, B = 1 }
+  local sxs, sxo, sys, syo = udim(d.Size)
+  local pxs, pxo, pys, pyo = udim(d.Position)
+  return text, number(tc.R), number(tc.G), number(tc.B), number(d.TextSize),
+    tostring(d.Font or ""), tostring(d.TextXAlignment or "Center"), tostring(d.TextYAlignment or "Center"),
+    number(bc.R), number(bc.G), number(bc.B), number(d.BackgroundTransparency), d.Visible ~= false,
+    sxs, sxo, sys, syo, pxs, pxo, pys, pyo
+end
+
 local function snapshot(id)
   local d = nodes[id]
   return d.Name, d.ClassName, number(d.Position.X), number(d.Position.Y), number(d.Position.Z),
     number(d.Size.X), number(d.Size.Y), number(d.Size.Z), number(d.Color.R), number(d.Color.G), number(d.Color.B),
     number(d.Transparency), d.Anchored
 end
-return snapshot, workspace._id, moveProbe, fireTouched, probeIdOf, tick, joinPlayer
+return snapshot, workspace._id, moveProbe, fireTouched, probeIdOf, tick, joinPlayer, guiSnapshot
 `;
 
 /**
@@ -544,6 +572,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     probeIdFn,
     tickFn,
     joinFn,
+    guiSnapshotFn,
   ] = await state.loadstring(PRELUDE, "prelude", true)();
   const moveProbe = moveProbeFn as (
     x: number,
@@ -581,6 +610,72 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       throw new Error("moveCharacter: join a player first");
     }
     return id;
+  };
+  const guiSnapshot = guiSnapshotFn as (id: number) => Promise<unknown[]>;
+  const isUnderScreenGui = (entry: TreeEntry): boolean => {
+    let current: TreeEntry | undefined = entry;
+    while (current) {
+      if (current.className === "ScreenGui") return true;
+      current =
+        current.parentId === null ? undefined : tree.get(current.parentId);
+    }
+    return false;
+  };
+  const guiElements = async (): Promise<GuiElement[]> => {
+    const out: GuiElement[] = [];
+    for (const entry of live()) {
+      if (!isUnderScreenGui(entry)) continue;
+      const [
+        text,
+        tr,
+        tg,
+        tb,
+        textSize,
+        font,
+        xAlign,
+        yAlign,
+        br,
+        bg,
+        bb,
+        bt,
+        visible,
+        sxs,
+        sxo,
+        sys,
+        syo,
+        pxs,
+        pxo,
+        pys,
+        pyo,
+      ] = await guiSnapshot(entry.id);
+      out.push({
+        id: entry.id,
+        className: entry.className,
+        parentId: entry.parentId,
+        text: String(text),
+        textColor: { r: Number(tr), g: Number(tg), b: Number(tb) },
+        textSize: Number(textSize),
+        font: String(font),
+        textXAlignment: String(xAlign),
+        textYAlignment: String(yAlign),
+        background: { r: Number(br), g: Number(bg), b: Number(bb) },
+        backgroundTransparency: Number(bt),
+        visible: Boolean(visible),
+        size: {
+          xScale: Number(sxs),
+          xOffset: Number(sxo),
+          yScale: Number(sys),
+          yOffset: Number(syo),
+        },
+        position: {
+          xScale: Number(pxs),
+          xOffset: Number(pxo),
+          yScale: Number(pys),
+          yOffset: Number(pyo),
+        },
+      });
+    }
+    return out;
   };
   const touching = new Set<number>();
   const snapshot = snapshotFn as (id: number) => Promise<unknown[]>;
@@ -651,6 +746,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       for (const id of overlapping) touching.add(id);
       for (const id of entering) await fireTouched(id, probeId);
     },
+    gui: guiElements,
     join: (name) => joinPlayer(name),
     destroy: () => {
       if (timer !== undefined) clearTimeout(timer);

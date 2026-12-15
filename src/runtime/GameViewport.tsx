@@ -2,19 +2,37 @@ import { useEffect, useRef, useState } from "react";
 import * as THREE from "three";
 import { createRuntimeSession } from "@/runtime/robloxRuntime";
 import { buildScene } from "@/runtime/threeScene";
+import { layoutGui, type GuiElement } from "@/runtime/guiLayout";
 
 type ViewportState =
   | { kind: "loading" }
-  | { kind: "ready"; parts: number }
+  | { kind: "ready"; parts: number; gui: GuiElement[] }
   | { kind: "error"; message: string };
 
+const rgb = (color: { r: number; g: number; b: number }, alpha = 1) =>
+  `rgba(${Math.round(color.r * 255)}, ${Math.round(color.g * 255)}, ${Math.round(color.b * 255)}, ${alpha})`;
+
+const ALIGN_X: Record<string, "flex-start" | "center" | "flex-end"> = {
+  Left: "flex-start",
+  Center: "center",
+  Right: "flex-end",
+};
+
+const ALIGN_Y: Record<string, "flex-start" | "center" | "flex-end"> = {
+  Top: "flex-start",
+  Center: "center",
+  Bottom: "flex-end",
+};
+
 /**
- * Runs a Luau snippet in the browser runtime and renders the parts it creates.
- * Errors from unsupported APIs are shown as they are; nothing is hidden.
+ * Runs a Luau snippet in the browser runtime and renders the parts it creates,
+ * with the GUI laid out over the 3D view. Errors from unsupported APIs are shown
+ * as they are; nothing is hidden.
  */
 export function GameViewport({ source }: { source: string }) {
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<ViewportState>({ kind: "loading" });
+  const [size, setSize] = useState({ width: 0, height: 0 });
 
   useEffect(() => {
     const container = containerRef.current;
@@ -28,8 +46,10 @@ export function GameViewport({ source }: { source: string }) {
       setState({ kind: "loading" });
       const session = await createRuntimeSession();
       try {
+        await session.join("Player");
         await session.run(source, "viewport");
         const nodes = await session.gameNodes();
+        const gui = await session.gui();
         if (cancelled) return;
 
         const scene = buildScene(nodes);
@@ -47,6 +67,7 @@ export function GameViewport({ source }: { source: string }) {
           renderer?.setSize(width, height, false);
           camera.aspect = width / height;
           camera.updateProjectionMatrix();
+          setSize({ width, height });
         };
         fit();
         onResize = fit;
@@ -60,6 +81,7 @@ export function GameViewport({ source }: { source: string }) {
         loop();
         setState({
           kind: "ready",
+          gui,
           parts: nodes.filter(
             (node) =>
               node.className === "Part" || node.className === "SpawnLocation",
@@ -90,9 +112,48 @@ export function GameViewport({ source }: { source: string }) {
     };
   }, [source]);
 
+  const boxes =
+    state.kind === "ready" && size.width > 0 ? layoutGui(state.gui, size) : [];
+
   return (
     <div className="relative h-full min-h-72 w-full">
       <div ref={containerRef} className="h-full w-full" />
+      <div className="pointer-events-none absolute inset-0 overflow-hidden">
+        {boxes.map((box) => {
+          const el = box.element;
+          const isLabel = el.className === "TextLabel";
+          return (
+            <div
+              key={box.id}
+              style={{
+                position: "absolute",
+                left: box.left,
+                top: box.top,
+                width: box.width,
+                height: box.height,
+                background: rgb(el.background, 1 - el.backgroundTransparency),
+                display: "flex",
+                justifyContent: ALIGN_X[el.textXAlignment] ?? "center",
+                alignItems: ALIGN_Y[el.textYAlignment] ?? "center",
+                overflow: "hidden",
+              }}
+            >
+              {isLabel ? (
+                <span
+                  style={{
+                    color: rgb(el.textColor),
+                    fontSize: el.textSize,
+                    fontWeight: el.font.includes("Bold") ? 700 : 400,
+                    whiteSpace: "pre",
+                  }}
+                >
+                  {el.text}
+                </span>
+              ) : null}
+            </div>
+          );
+        })}
+      </div>
       {state.kind !== "ready" ? (
         <div className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm">
           {state.kind === "loading"

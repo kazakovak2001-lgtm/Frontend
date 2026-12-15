@@ -23,4 +23,18 @@ crystal.Position = Vector3.new(40, 10, 0)
 crystal.Color = Color3.fromRGB(120, 220, 255)
 crystal.Transparency = 0.2
 crystal.Parent = workspace_folder
+
+local gui = Instance.new("ScreenGui")
+gui.Name = "HUD"
+gui.Parent = game:GetService("Players"):GetPlayers()[1]:WaitForChild("PlayerGui")
+
+local counter = Instance.new("TextLabel")
+counter.Name = "Counter"
+counter.Text = "Crystals: 0 / 10"
+counter.Size = UDim2.new(0, 220, 0, 40)
+counter.Position = UDim2.new(0, 20, 0, 20)
+counter.TextColor3 = Color3.fromRGB(120, 220, 255)
+counter.TextSize = 24
+counter.Font = Enum.Font.SourceSansBold
+counter.Parent = gui
 `;

@@ -47,6 +47,7 @@ describe("threeScene (runtime nodes to Three.js meshes)", () => {
   it("builds the demo scene with its platforms and crystal", async () => {
     const session = await createRuntimeSession();
     try {
+      await session.join("Player");
       await session.run(DEMO_SCENE, "demo");
       const scene = buildScene(await session.gameNodes());
       const names = scene.children
@@ -55,6 +56,7 @@ describe("threeScene (runtime nodes to Three.js meshes)", () => {
         .sort();
       assert.deepEqual(names, [
         "Crystal",
+        "HumanoidRootPart",
         "Platform0",
         "Platform1",
         "Platform2",
