@@ -403,7 +403,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     partId: number,
     otherId: number,
   ) => Promise<void>;
-  const tick = tickFn as () => Promise<number | null>;
+  const tick = tickFn as () => Promise<unknown[]>;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let schedulerError: unknown;
 
@@ -412,7 +412,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     if (timer !== undefined) clearTimeout(timer);
     timer = undefined;
     // Luau calls return a result list; the wake time is its first value.
-    const [next] = (await tick()) as unknown[];
+    const [next] = await tick();
     if (typeof next === "number") {
       const delayMs = Math.max(0, (next - performance.now() / 1000) * 1000);
       timer = setTimeout(() => {
