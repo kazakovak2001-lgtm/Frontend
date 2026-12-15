@@ -1,9 +1,13 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { backendApi } from "@/services/backendApi";
-import type { ClaudeCodeStatus } from "@/components/workspace/claudeCodeModel";
+import {
+  isTaskActive,
+  type ClaudeCodeStatus,
+  type ClaudeCodeTask,
+} from "@/components/workspace/claudeCodeModel";
 import type {
   ProductPlanDocument,
   ProductPlanRecord,
@@ -89,6 +93,75 @@ const TONE: Record<"success" | "warning" | "outline", string> = {
   outline: "text-foreground",
 };
 
+/** Duration of the last successful build (about 8 minutes). Used only for the progress estimate. */
+const REFERENCE_BUILD_MS = 8 * 60 * 1000;
+
+const TASK_LABELS: Record<ClaudeCodeTask["status"], string> = {
+  running: "Běží",
+  succeeded: "Dokončeno",
+  failed: "Selhalo",
+  cancelled: "Zrušeno",
+  timed_out: "Vypršel čas",
+  interrupted: "Přerušeno",
+};
+
+/** Claude Code reports no percentage, so an active build gets an estimate capped below 100. */
+function taskPercent(task: ClaudeCodeTask, now: number): number | null {
+  if (task.status === "succeeded") return 100;
+  if (!isTaskActive(task)) return null;
+  const elapsed = now - Date.parse(task.startedAt);
+  return Math.min(
+    95,
+    Math.max(0, Math.round((elapsed / REFERENCE_BUILD_MS) * 100)),
+  );
+}
+
+function TaskProgress({ task, now }: { task: ClaudeCodeTask; now: number }) {
+  const active = isTaskActive(task);
+  const percent = taskPercent(task, now);
+  const minutes = Math.max(
+    0,
+    Math.round((now - Date.parse(task.startedAt)) / 60000),
+  );
+  const lastStep = task.progress[task.progress.length - 1];
+  return (
+    <div
+      className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-4"
+      role="status"
+      aria-label="Průběh buildu"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-sm font-medium">{TASK_LABELS[task.status]}</span>
+        {percent !== null ? (
+          <span className="text-sm font-semibold">
+            {percent} %{active ? " (odhad)" : ""}
+          </span>
+        ) : null}
+      </div>
+      {percent !== null ? (
+        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full bg-primary transition-all"
+            style={{ width: `${percent}%` }}
+          />
+        </div>
+      ) : null}
+      <p className="text-xs text-muted-foreground">
+        Běh {minutes} min · kroky: {task.progress.length} · soubory:{" "}
+        {task.files.length}
+      </p>
+      {active && lastStep ? (
+        <p className="truncate text-xs text-muted-foreground">
+          Poslední krok: {lastStep}
+        </p>
+      ) : null}
+      {task.error ? (
+        <p className="text-sm text-destructive">{task.error}</p>
+      ) : null}
+    </div>
+  );
+}
+
 type AgentReadiness =
   | { kind: "ready" }
   | { kind: "needs_input"; missing: string[] }
@@ -151,6 +224,33 @@ function OrchestratorView({
   const [statusFailed, setStatusFailed] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [launchNote, setLaunchNote] = useState<string | null>(null);
+  const [task, setTask] = useState<ClaudeCodeTask | null>(null);
+  const [now, setNow] = useState(() => Date.now());
+
+  const loadTask = useCallback(async () => {
+    try {
+      const tasks = await backendApi.claudeCode.tasks(projectId);
+      const latest =
+        [...tasks].sort(
+          (left, right) =>
+            Date.parse(right.startedAt) - Date.parse(left.startedAt),
+        )[0] ?? null;
+      setTask(latest);
+      setNow(Date.now());
+    } catch {
+      // Keep the last known task; the next poll retries.
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void loadTask();
+  }, [loadTask]);
+
+  useEffect(() => {
+    if (!task || !isTaskActive(task)) return;
+    const id = window.setInterval(() => void loadTask(), 5000);
+    return () => window.clearInterval(id);
+  }, [task, loadTask]);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,14 +268,18 @@ function OrchestratorView({
   }, [projectId]);
 
   const engine = engineLabel(status, statusFailed);
-  const canLaunch = status?.enabled === true && status.state === "ready";
+  const canLaunch =
+    status?.enabled === true &&
+    status.state === "ready" &&
+    !(task !== null && isTaskActive(task));
 
   const launch = async () => {
     setLaunching(true);
     setLaunchNote(null);
     try {
       await backendApi.claudeCode.start(projectId, { mode: "create" });
-      setLaunchNote("Úloha spuštěna. Průběh se zobrazí u jednotlivých agentů.");
+      setLaunchNote("Úloha spuštěna. Průběh je níže.");
+      void loadTask();
     } catch (error) {
       setLaunchNote(
         error instanceof Error ? error.message : "Spuštění se nepodařilo.",
@@ -206,6 +310,8 @@ function OrchestratorView({
           </Button>
         </div>
       </div>
+
+      {task ? <TaskProgress task={task} now={now} /> : null}
 
       {launchNote ? (
         <p className="text-sm text-muted-foreground" role="status">
