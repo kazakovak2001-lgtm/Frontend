@@ -8,10 +8,13 @@ import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/EmptyState";
 // The runtime (Three.js and luau-web) loads only when the Play page is opened.
+// The server build never imports the runtime: the Luau WebAssembly is browser-only.
 const GameViewport = lazy(() =>
-  import("@/runtime/GameViewport").then((module) => ({
-    default: module.GameViewport,
-  })),
+  import.meta.env.SSR
+    ? new Promise<never>(() => {})
+    : import("@/runtime/GameViewport").then((module) => ({
+        default: module.GameViewport,
+      })),
 );
 import { DEMO_SCENE } from "@/runtime/demoScene";
 import { PageLoader } from "@/components/PageLoader";

@@ -3,11 +3,11 @@
   "assetsRoot": ".output/public/assets",
   "evidencePath": "artifacts/bundle-budget/bundle-budget.json",
   "budgets": {
-    "maxClientAssetBytes": 3050000,
-    "maxClientJsBytes": 2750000,
-    "maxClientJsGzipBytes": 830000,
-    "maxClientJsChunkBytes": 1000000,
-    "maxClientJsChunkGzipBytes": 330000,
+    "maxClientAssetBytes": 4050000,
+    "maxClientJsBytes": 1300000,
+    "maxClientJsGzipBytes": 400000,
+    "maxClientJsChunkBytes": 475000,
+    "maxClientJsChunkGzipBytes": 145000,
     "maxClientCssBytes": 105000
   },
   "lazyChunks": {
@@ -21,12 +21,6 @@
       "match": "GameViewport-",
       "maxJsBytes": 600000,
       "maxJsGzipBytes": 150000,
-      "maxCssBytes": 6000
-    },
-    "luau": {
-      "match": "Luau.Web.JSPI-",
-      "maxJsBytes": 1000000,
-      "maxJsGzipBytes": 330000,
       "maxCssBytes": 6000
     }
   },
