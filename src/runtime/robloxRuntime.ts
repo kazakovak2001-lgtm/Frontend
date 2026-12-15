@@ -97,6 +97,27 @@ local function unlinkChild(parentId, id)
   end
 end
 
+-- Default properties for GUI classes, applied when the node is created.
+local guiDefaults = {
+  ScreenGui = { ResetOnSpawn = true, Enabled = true },
+  Frame = {
+    BackgroundColor3 = { R = 1, G = 1, B = 1 },
+    BackgroundTransparency = 0,
+    BorderSizePixel = 1,
+    Visible = true,
+  },
+  TextLabel = {
+    Text = "",
+    TextColor3 = { R = 1, G = 1, B = 1 },
+    TextSize = 14,
+    Font = "SourceSans",
+    TextXAlignment = "Center",
+    TextYAlignment = "Center",
+    BackgroundTransparency = 1,
+    Visible = true,
+  },
+}
+
 local function createNode(className)
   nextId += 1
   local id = nextId
@@ -112,6 +133,9 @@ local function createNode(className)
     Transparency = 0,
     Anchored = true,
   }
+  for key, value in pairs(guiDefaults[className] or {}) do
+    data[key] = value
+  end
   nodes[id] = data
   hostCreate(id, className)
   data.Touched = createSignal()
@@ -233,6 +257,19 @@ Enum = {
   Material = enumOf({ "Plastic", "SmoothPlastic", "Neon", "Metal", "Wood", "Concrete", "Grass", "Slate", "Marble", "Brick", "Glass", "ForceField" }),
   PartType = enumOf({ "Ball", "Block", "Cylinder" }),
 }
+Enum.Font = enumOf({ "SourceSans", "SourceSansBold", "SourceSansSemibold", "Gotham", "GothamBold", "Arcade" })
+Enum.TextXAlignment = enumOf({ "Left", "Center", "Right" })
+Enum.TextYAlignment = enumOf({ "Top", "Center", "Bottom" })
+Enum.ZIndexBehavior = enumOf({ "Sibling", "Global" })
+UDim2 = {
+  new = function(xScale, xOffset, yScale, yOffset)
+    return {
+      X = { Scale = xScale or 0, Offset = xOffset or 0 },
+      Y = { Scale = yScale or 0, Offset = yOffset or 0 },
+    }
+  end,
+}
+
 Instance = {
   new = createNode,
 }
@@ -426,11 +463,18 @@ local function tick()
   return nextWake
 end
 
+local function number(value)
+  if type(value) == "number" then
+    return value
+  end
+  return 0
+end
+
 local function snapshot(id)
   local d = nodes[id]
-  return d.Name, d.ClassName, d.Position.X, d.Position.Y, d.Position.Z,
-    d.Size.X, d.Size.Y, d.Size.Z, d.Color.R, d.Color.G, d.Color.B,
-    d.Transparency, d.Anchored
+  return d.Name, d.ClassName, number(d.Position.X), number(d.Position.Y), number(d.Position.Z),
+    number(d.Size.X), number(d.Size.Y), number(d.Size.Z), number(d.Color.R), number(d.Color.G), number(d.Color.B),
+    number(d.Transparency), d.Anchored
 end
 return snapshot, workspace._id, moveProbe, fireTouched, probeIdOf, tick, joinPlayer
 `;
