@@ -23,6 +23,7 @@
     "quality": "npm run typecheck && npm run lint && npm run format:check"
   },
   "dependencies": {
+    "@luau-rs/luau": "0.739.0",
     "@radix-ui/react-accordion": "^1.2.12",
     "@radix-ui/react-alert-dialog": "^1.1.15",
     "@radix-ui/react-avatar": "^1.1.11",
@@ -47,7 +48,6 @@
     "@xterm/xterm": "^6.0.0",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",
-    "luau-web": "1.5.1",
     "lucide-react": "^0.575.0",
     "react": "^19.2.0",
     "react-dom": "^19.2.0",

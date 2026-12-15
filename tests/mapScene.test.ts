@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import * as THREE from "three";
 import { createRuntimeSession } from "../src/runtime/robloxRuntime.ts";
+import { callLuaMethod } from "./luaTable.ts";
 import { buildScene } from "../src/runtime/threeScene.ts";
 
 const MAP_SOURCE = readFileSync(
@@ -15,7 +16,7 @@ describe("generated map in the Three.js scene", () => {
     const session = await createRuntimeSession();
     try {
       const [MAP] = await session.run(MAP_SOURCE, "MapBuilderServer");
-      await (MAP as Record<string, unknown>).buildAll(MAP);
+      callLuaMethod(MAP, "buildAll");
       const nodes = await session.gameNodes();
       const parts = nodes.filter((node) => node.className === "Part");
       const models = nodes.filter((node) => node.className === "Model");

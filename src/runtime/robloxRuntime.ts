@@ -1,7 +1,7 @@
 /**
  * Browser runtime for generated Roblox games (phase 1).
  *
- * Luau runs through luau-web. A small Luau prelude, owned by this runtime and
+ * Luau runs through @luau-rs/luau (upstream Luau v739 built to WebAssembly). A small Luau prelude, owned by this runtime and
  * not by the game, provides Instance.new, Vector3, Color3 and the workspace.
  * Nodes are Luau tables whose __newindex reports writes to JavaScript by numeric
  * id, because luau-web does not reflect Luau writes back into JavaScript objects.
@@ -11,7 +11,7 @@
  * Anything outside this surface is not provided. A script that uses it fails
  * with a Luau error instead of silently doing nothing.
  */
-import { LuauState } from "luau-web";
+import { Lua } from "@luau-rs/luau";
 import type { GuiElement } from "./guiLayout.ts";
 
 export interface NodeView {
@@ -412,8 +412,13 @@ local function now()
   return hostNow()
 end
 
+local currentTask = nil
+
 local function resumeNow(co, ...)
+  local previous = currentTask
+  currentTask = co
   local ok, yielded = coroutine.resume(co, ...)
+  currentTask = previous
   if not ok then
     error(yielded, 0)
   end
@@ -425,7 +430,7 @@ end
 task = {}
 task.wait = function(seconds)
   local wait = seconds or (1 / 60)
-  if coroutine.isyieldable() then
+  if currentTask ~= nil then
     coroutine.yield(now() + wait)
   else
     -- Main chunk: block the script until the time has passed.
@@ -507,6 +512,12 @@ end
 return snapshot, workspace._id, moveProbe, fireTouched, probeIdOf, tick, joinPlayer, guiSnapshot
 `;
 
+/** Wraps a Lua function so it can be awaited like the other host calls. */
+function asAsync(value: unknown): (...args: unknown[]) => Promise<unknown[]> {
+  const fn = value as { call: (...args: unknown[]) => unknown[] };
+  return async (...args: unknown[]) => fn.call(...args);
+}
+
 /**
  * Starts a session. Luau calls are awaited because luau-web runs them
  * asynchronously. Node properties are read through the snapshot function.
@@ -554,16 +565,41 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     return true;
   };
 
-  const state = await LuauState.createAsync({
-    hostCreate,
-    hostSetParent,
-    hostDestroy,
-    hostNow: () => performance.now() / 1000,
-    hostWait: (seconds: number) =>
-      new Promise<void>((resolve) =>
-        setTimeout(resolve, Math.max(0, seconds) * 1000),
+  const lua = await Lua.create({ sandbox: false });
+  lua.globals.set(
+    "hostCreate",
+    lua.createFunction((id, className) =>
+      hostCreate(Number(id), String(className)),
+    ),
+  );
+  lua.globals.set(
+    "hostSetParent",
+    lua.createFunction((id, parentId) =>
+      hostSetParent(
+        Number(id),
+        parentId === null || parentId === undefined ? null : Number(parentId),
       ),
-  });
+    ),
+  );
+  lua.globals.set(
+    "hostDestroy",
+    lua.createFunction((id) => hostDestroy(Number(id))),
+  );
+  lua.globals.set(
+    "hostNow",
+    lua.createFunction(() => performance.now() / 1000),
+  );
+  lua.globals.set(
+    "hostWait",
+    lua.createFunction(async (seconds) => {
+      await new Promise<void>((resolve) =>
+        setTimeout(resolve, Math.max(0, Number(seconds)) * 1000),
+      );
+    }),
+  );
+  // The prelude returns the host-facing helpers in a fixed order; the workspace
+  // id is a plain number, the rest are Lua functions.
+  const prelude = lua.execute(PRELUDE) as unknown[];
   const [
     snapshotFn,
     workspaceId,
@@ -573,7 +609,16 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     tickFn,
     joinFn,
     guiSnapshotFn,
-  ] = await state.loadstring(PRELUDE, "prelude", true)();
+  ] = prelude.map((value, index) => (index === 1 ? value : asAsync(value))) as [
+    unknown,
+    number,
+    unknown,
+    unknown,
+    unknown,
+    unknown,
+    unknown,
+    unknown,
+  ];
   const moveProbe = moveProbeFn as (
     x: number,
     y: number,
@@ -717,9 +762,8 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
   return {
     nodes: async () => Promise.all(live().map(view)),
     gameNodes: async () => Promise.all(underWorkspace().map(view)),
-    run: async (source, chunkName) => {
-      const fn = state.loadstring(source, chunkName, true);
-      const result = await fn();
+    run: async (source) => {
+      const result = await lua.executeAsync(source);
       await schedule();
       if (schedulerError !== undefined) throw schedulerError;
       return Array.isArray(result) ? result : [result];
@@ -750,7 +794,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     join: (name) => joinPlayer(name),
     destroy: () => {
       if (timer !== undefined) clearTimeout(timer);
-      state.destroy();
+      // The Lua state is released with the Lua object; nothing else to close.
     },
   };
 }
