@@ -33,6 +33,8 @@ export interface RuntimeSession {
   gameNodes: () => Promise<NodeView[]>;
   run: (source: string, chunkName: string) => Promise<unknown[]>;
   /** Moves the simulated character; parts it newly overlaps get their Touched event. */
+  /** Adds a player; the first one joined is the LocalPlayer and gets a character. */
+  join: (name: string) => Promise<void>;
   moveCharacter: (x: number, y: number, z: number) => Promise<void>;
   destroy: () => void;
 }
@@ -179,7 +181,12 @@ local function createNode(className)
   end
 
   local wrapper = setmetatable({}, {
-    __index = data,
+    __index = function(_, key)
+      if key == "CFrame" then
+        return CFrame.new(data.Position.X, data.Position.Y, data.Position.Z)
+      end
+      return data[key]
+    end,
     __newindex = function(_, key, value)
       if key == "Parent" then
         unlinkChild(data._parentId, id)
@@ -246,17 +253,110 @@ game = {
   end,
 }
 
--- Simulated character. It stays outside the workspace, so it is not drawn as
--- game geometry. Its probe part is moved by the host to make touches happen.
-local character = createNode("Model")
-character.Name = "Character"
-local probe = createNode("Part")
-probe.Name = "Probe"
-probe.Size = Vector3.new(2, 5, 2)
-probe.Parent = character
+-- Players, characters and CFrame. The host adds players with joinPlayer; the
+-- first player joined is the LocalPlayer.
+local players = serviceNodes.Players
+local playerList = {}
+local localRoot = nil
+players.PlayerAdded = createSignal()
+players.PlayerRemoving = createSignal()
+players.CharacterAutoRespawn = true
+players.RespawnTime = 5
 
+players.GetPlayers = function(_self)
+  local out = {}
+  for _, p in ipairs(playerList) do
+    table.insert(out, p)
+  end
+  return out
+end
+
+players.GetPlayerFromCharacter = function(_self, character)
+  for _, p in ipairs(playerList) do
+    if p.Character == character then
+      return p
+    end
+  end
+  return nil
+end
+
+local CFrameMeta = {}
+CFrameMeta.__mul = function(a, b)
+  return CFrame.new(
+    a.Position.X + b.Position.X,
+    a.Position.Y + b.Position.Y,
+    a.Position.Z + b.Position.Z
+  )
+end
+CFrame = {
+  new = function(x, y, z)
+    return setmetatable({ Position = Vector3.new(x or 0, y or 0, z or 0) }, CFrameMeta)
+  end,
+}
+
+local function spawnCharacter(player)
+  local character = createNode("Model")
+  character.Name = player.Name
+
+  local root = createNode("Part")
+  root.Name = "HumanoidRootPart"
+  root.Size = Vector3.new(2, 2, 1)
+  root.Position = Vector3.new(0, 3, 0)
+  root.Parent = character
+
+  local humanoid = createNode("Humanoid")
+  humanoid.Name = "Humanoid"
+  humanoid.Health = 100
+  humanoid.MaxHealth = 100
+  humanoid.WalkSpeed = 16
+  humanoid.JumpPower = 50
+  humanoid.Parent = character
+
+  character.PivotTo = function(_self, cf)
+    root.Position = Vector3.new(cf.Position.X, cf.Position.Y, cf.Position.Z)
+  end
+
+  character.Parent = workspace
+  player.Character = character
+  player.CharacterAdded._fire(character)
+  return root
+end
+
+local function joinPlayer(name)
+  local player = createNode("Player")
+  player.Name = name
+  player.UserId = #playerList + 1
+  player.CharacterAdded = createSignal()
+  player.Parent = players
+
+  local gui = createNode("PlayerGui")
+  gui.Parent = player
+
+  table.insert(playerList, player)
+  if players.LocalPlayer == nil then
+    players.LocalPlayer = player
+  end
+  players.PlayerAdded._fire(player)
+
+  local root = spawnCharacter(player)
+  if player == players.LocalPlayer then
+    localRoot = root
+  end
+end
+
+-- Touch simulation moves the local character's HumanoidRootPart.
 local function moveProbe(x, y, z)
-  probe.Position = Vector3.new(x, y, z)
+  if localRoot == nil then
+    error("moveCharacter: no local character, join a player first")
+  end
+  localRoot.Position = Vector3.new(x, y, z)
+end
+
+local function probeIdOf()
+  if localRoot == nil then
+    return nil
+  end
+  return localRoot._id
 end
 
 local function fireTouched(partId, otherId)
@@ -332,7 +432,7 @@ local function snapshot(id)
     d.Size.X, d.Size.Y, d.Size.Z, d.Color.R, d.Color.G, d.Color.B,
     d.Transparency, d.Anchored
 end
-return snapshot, workspace._id, moveProbe, fireTouched, probe._id, tick
+return snapshot, workspace._id, moveProbe, fireTouched, probeIdOf, tick, joinPlayer
 `;
 
 /**
@@ -392,8 +492,15 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
         setTimeout(resolve, Math.max(0, seconds) * 1000),
       ),
   });
-  const [snapshotFn, workspaceId, moveProbeFn, fireTouchedFn, probeId, tickFn] =
-    await state.loadstring(PRELUDE, "prelude", true)();
+  const [
+    snapshotFn,
+    workspaceId,
+    moveProbeFn,
+    fireTouchedFn,
+    probeIdFn,
+    tickFn,
+    joinFn,
+  ] = await state.loadstring(PRELUDE, "prelude", true)();
   const moveProbe = moveProbeFn as (
     x: number,
     y: number,
@@ -403,6 +510,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     partId: number,
     otherId: number,
   ) => Promise<void>;
+  const joinPlayer = joinFn as (name: string) => Promise<void>;
   const tick = tickFn as () => Promise<unknown[]>;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let schedulerError: unknown;
@@ -422,6 +530,13 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
         });
       }, delayMs);
     }
+  };
+  const currentProbeId = async (): Promise<number> => {
+    const [id] = await (probeIdFn as () => Promise<unknown[]>)();
+    if (typeof id !== "number") {
+      throw new Error("moveCharacter: join a player first");
+    }
+    return id;
   };
   const touching = new Set<number>();
   const snapshot = snapshotFn as (id: number) => Promise<unknown[]>;
@@ -472,12 +587,14 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     },
     moveCharacter: async (x, y, z) => {
       await moveProbe(x, y, z);
+      const probeId = await currentProbeId();
       const [px, py, pz, sx, sy, sz] = (await snapshot(probeId))
         .slice(2, 8)
         .map(Number);
       const overlapping = new Set<number>();
       for (const entry of underWorkspace()) {
         if (!isPart({ className: entry.className })) continue;
+        if (entry.id === probeId) continue;
         const [, , ox, oy, oz, osx, osy, osz] = await snapshot(entry.id);
         const hit =
           Math.abs(Number(ox) - px) <= (Number(osx) + sx) / 2 &&
@@ -490,6 +607,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       for (const id of overlapping) touching.add(id);
       for (const id of entering) await fireTouched(id, probeId);
     },
+    join: (name) => joinPlayer(name),
     destroy: () => {
       if (timer !== undefined) clearTimeout(timer);
       state.destroy();

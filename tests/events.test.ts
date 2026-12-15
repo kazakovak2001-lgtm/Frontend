@@ -9,6 +9,7 @@ async function withCoin<T>(
 ): Promise<T> {
   const session = await createRuntimeSession();
   try {
+    await session.join("Alice");
     await session.run(
       `
       coin = Instance.new("Part")
@@ -53,7 +54,7 @@ describe("Touched events driven by the simulated character", () => {
     withCoin(async (session) => {
       await session.moveCharacter(10, 0, 0);
       const [owner] = await session.run(`return owner`, "read");
-      assert.equal(owner, "Character");
+      assert.equal(owner, "Alice");
     }));
 
   it("stops firing after Disconnect", () =>
