@@ -3,6 +3,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { BackendApiError, backendApi } from "@/services/backendApi";
+import { ProductPlanOrchestrator } from "@/components/workspace/ProductPlanOrchestrator";
 import type {
   ProductPlanRecord,
   ProductPlanSection,
@@ -161,6 +162,13 @@ export function ProductPlanPanel({ project }: { project: Project }) {
       ) : null}
 
       {state.kind === "ready" ? <PlanBody record={state.record} /> : null}
+
+      {state.kind === "ready" ? (
+        <ProductPlanOrchestrator
+          projectId={project.id}
+          plan={state.record.plan}
+        />
+      ) : null}
     </Card>
   );
 }
