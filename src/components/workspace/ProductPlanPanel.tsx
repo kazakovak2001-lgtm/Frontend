@@ -9,6 +9,16 @@ import type {
 } from "@/types/productPlan";
 import type { Project } from "@/types";
 
+const PLAN_SHAPE_MESSAGE = "Plán má neočekávaný tvar a nelze ho zobrazit.";
+
+// Guards the render path: a payload without plan.sections must show an error
+// state, not throw inside PlanBody and take down the whole workspace.
+function hasPlanShape(
+  record: ProductPlanRecord | null | undefined,
+): record is ProductPlanRecord {
+  return Array.isArray(record?.plan?.sections);
+}
+
 type PanelState =
   | { kind: "loading" }
   | { kind: "missing" }
@@ -61,7 +71,11 @@ export function ProductPlanPanel({ project }: { project: Project }) {
         setState({ kind: "missing" });
         return;
       }
-      setState({ kind: "ready", record });
+      setState(
+        hasPlanShape(record)
+          ? { kind: "ready", record }
+          : { kind: "error", message: PLAN_SHAPE_MESSAGE },
+      );
     } catch (error) {
       if (error instanceof BackendApiError && error.status === 404) {
         setState({ kind: "missing" });
@@ -87,7 +101,11 @@ export function ProductPlanPanel({ project }: { project: Project }) {
         genre: project.genre,
         description: project.description,
       });
-      setState({ kind: "ready", record });
+      setState(
+        hasPlanShape(record)
+          ? { kind: "ready", record }
+          : { kind: "error", message: PLAN_SHAPE_MESSAGE },
+      );
     } catch (error) {
       setState({
         kind: "error",
