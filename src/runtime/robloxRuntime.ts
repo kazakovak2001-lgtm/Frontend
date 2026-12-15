@@ -34,6 +34,8 @@ export interface RuntimeSession {
   gameNodes: () => Promise<NodeView[]>;
   /** Every GUI element below a ScreenGui, parents before children. */
   gui: () => Promise<GuiElement[]>;
+  /** Adds a ModuleScript under ReplicatedStorage and runs it once; require(...) returns its value. */
+  addModule: (name: string, source: string) => Promise<void>;
   run: (source: string, chunkName: string) => Promise<unknown[]>;
   /** Moves the simulated character; parts it newly overlaps get their Touched event. */
   /** Adds a player; the first one joined is the LocalPlayer and gets a character. */
@@ -77,10 +79,10 @@ local function createSignal()
     end
     return connection
   end
-  signal._fire = function(arg)
+  signal._fire = function(...)
     local copy = {}
     for i, h in ipairs(handlers) do copy[i] = h end
-    for _, h in ipairs(copy) do h(arg) end
+    for _, h in ipairs(copy) do h(...) end
   end
   return signal
 end
@@ -142,6 +144,24 @@ local function createNode(className)
   nodes[id] = data
   hostCreate(id, className)
   data.Touched = createSignal()
+  if className == "Humanoid" then
+    data.Died = createSignal()
+  end
+  if className == "RemoteEvent" then
+    -- One session plays both sides, so a server fire reaches client handlers and
+    -- a client fire reaches server handlers.
+    data.OnClientEvent = createSignal()
+    data.OnServerEvent = createSignal()
+    data.FireClient = function(_self, _player, ...)
+      data.OnClientEvent._fire(...)
+    end
+    data.FireAllClients = function(_self, ...)
+      data.OnClientEvent._fire(...)
+    end
+    data.FireServer = function(_self, ...)
+      data.OnServerEvent._fire(game:GetService("Players").LocalPlayer, ...)
+    end
+  end
 
   data.Destroy = function(_self)
     unlinkChild(data._parentId, id)
@@ -263,6 +283,7 @@ Enum = {
 Enum.Font = enumOf({ "SourceSans", "SourceSansBold", "SourceSansSemibold", "Gotham", "GothamBold", "Arcade" })
 Enum.TextXAlignment = enumOf({ "Left", "Center", "Right" })
 Enum.TextYAlignment = enumOf({ "Top", "Center", "Bottom" })
+Enum.NormalId = enumOf({ "Front", "Back", "Top", "Bottom", "Left", "Right" })
 Enum.ZIndexBehavior = enumOf({ "Sibling", "Global" })
 UDim2 = {
   new = function(xScale, xOffset, yScale, yOffset)
@@ -501,6 +522,17 @@ local function guiSnapshot(id)
     tostring(d.Font or ""), tostring(d.TextXAlignment or "Center"), tostring(d.TextYAlignment or "Center"),
     number(bc.R), number(bc.G), number(bc.B), number(d.BackgroundTransparency), d.Visible ~= false,
     sxs, sxo, sys, syo, pxs, pxo, pys, pyo
+end
+
+-- Module registry. Modules are run once by the host, in dependency order, and their
+-- return values are stored here; require(script) returns the stored value.
+__modules = {}
+require = function(node)
+  local value = __modules[node.Name]
+  if value == nil then
+    error("require: module '" .. tostring(node.Name) .. "' is not loaded")
+  end
+  return value
 end
 
 local function snapshot(id)
@@ -791,6 +823,18 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       for (const id of entering) await fireTouched(id, probeId);
     },
     gui: guiElements,
+    addModule: async (name, source) => {
+      await lua.executeAsync(`
+        local m = Instance.new("ModuleScript")
+        m.Name = "${name}"
+        m.Parent = game:GetService("ReplicatedStorage")
+      `);
+      const [value] = lua.execute(source);
+      const registry = lua.globals.get("__modules") as unknown as {
+        set: (k: string, v: unknown) => void;
+      };
+      registry.set(name, value);
+    },
     join: (name) => joinPlayer(name),
     destroy: () => {
       if (timer !== undefined) clearTimeout(timer);
