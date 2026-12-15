@@ -8,6 +8,7 @@ import type {
   ProductPlanSection,
 } from "@/types/productPlan";
 import type { Project } from "@/types";
+import type { ProductPlanConceptInput } from "@/types/productPlan";
 
 const PLAN_SHAPE_MESSAGE = "Plán má neočekávaný tvar a nelze ho zobrazit.";
 
@@ -17,6 +18,29 @@ function hasPlanShape(
   record: ProductPlanRecord | null | undefined,
 ): record is ProductPlanRecord {
   return Array.isArray(record?.plan?.sections);
+}
+
+/** Builds the plan concept from the saved Define brief. Empty fields stay undefined so the plan reports them as missing. */
+function briefConcept(project: Project): ProductPlanConceptInput {
+  const environment = [
+    project.mapEnvironment?.worldTheme,
+    project.mapEnvironment?.environmentType,
+  ]
+    .map((value) => value?.trim())
+    .filter((value): value is string => Boolean(value))
+    .join(", ");
+  const mechanics = (project.gameConcept?.coreMechanics ?? [])
+    .map((value) => value.trim())
+    .filter((value) => value.length > 0);
+  return {
+    name: project.name,
+    genre: project.genre,
+    description: project.description,
+    targetAudience: project.targetAudience?.trim() || undefined,
+    coreLoop: project.gameConcept?.gameplayLoop?.trim() || undefined,
+    mechanics: mechanics.length > 0 ? mechanics : undefined,
+    environment: environment || undefined,
+  };
 }
 
 type PanelState =
@@ -62,6 +86,8 @@ function stageLabel(key: string): string {
 export function ProductPlanPanel({ project }: { project: Project }) {
   const [state, setState] = useState<PanelState>({ kind: "loading" });
   const [creating, setCreating] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshNote, setRefreshNote] = useState<string | null>(null);
 
   const load = useCallback(async () => {
     setState({ kind: "loading" });
@@ -119,6 +145,29 @@ export function ProductPlanPanel({ project }: { project: Project }) {
     }
   };
 
+  const refresh = async () => {
+    if (state.kind !== "ready") return;
+    setRefreshing(true);
+    setRefreshNote(null);
+    try {
+      const record = await backendApi.projects.productPlan.refresh(project.id, {
+        concept: briefConcept(project),
+        expectedVersion: state.record.version,
+      });
+      setState({ kind: "ready", record });
+      setRefreshNote(`Plán aktualizován na verzi ${record.version}.`);
+    } catch (error) {
+      if (error instanceof BackendApiError && error.status === 409) {
+        setRefreshNote("Plán se mezitím změnil. Načítám aktuální verzi.");
+        await load();
+      } else {
+        setRefreshNote("Aktualizace se nepodařila.");
+      }
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   return (
     <Card className="border-border/60 bg-card/50 p-5">
       <div className="flex flex-wrap items-start justify-between gap-3">
@@ -160,6 +209,23 @@ export function ProductPlanPanel({ project }: { project: Project }) {
         </div>
       ) : null}
 
+      {state.kind === "ready" ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Button
+            variant="outline"
+            size="sm"
+            onClick={refresh}
+            disabled={refreshing}
+          >
+            Aktualizovat plán z briefu
+          </Button>
+          {refreshNote ? (
+            <p className="text-sm text-muted-foreground" role="status">
+              {refreshNote}
+            </p>
+          ) : null}
+        </div>
+      ) : null}
       {state.kind === "ready" ? <PlanBody record={state.record} /> : null}
     </Card>
   );

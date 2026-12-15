@@ -459,6 +459,15 @@ export const backendApi = {
           `/projects/${encodeURIComponent(id)}/product-plan`,
           json("POST", { concept }),
         ),
+      /** Rebuilds the plan from the saved brief as a new version. */
+      refresh: (
+        id: string,
+        input: { concept: ProductPlanConceptInput; expectedVersion: number },
+      ) =>
+        request<ProductPlanRecord>(
+          `/projects/${encodeURIComponent(id)}/product-plan/refresh`,
+          json("POST", input),
+        ),
     },
   },
 

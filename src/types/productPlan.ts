@@ -38,4 +38,8 @@ export interface ProductPlanConceptInput {
   name: string;
   genre?: string;
   description?: string;
+  targetAudience?: string;
+  coreLoop?: string;
+  mechanics?: string[];
+  environment?: string;
 }
