@@ -178,15 +178,20 @@ export function WorkspaceStageCanvas({
         title="Generate the experience"
         description="Track the active execution, agent activity and live pipeline events."
       >
-        <WorkspaceRunSummary
-          projectStatus={project.status}
-          runStatus={activeRunStatus}
-          progress={progress}
-          currentStep={currentStep}
-          latestExecution={workspace?.latestExecution}
-          claudeProgress={claudeProgress}
-        />
-        <ProductPlanOrchestrator projectId={project.id} />
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:items-start">
+          <WorkspaceRunSummary
+            projectStatus={project.status}
+            runStatus={activeRunStatus}
+            progress={progress}
+            currentStep={currentStep}
+            latestExecution={workspace?.latestExecution}
+            claudeProgress={claudeProgress}
+          />
+          <ProductPlanOrchestrator
+            projectId={project.id}
+            onProgressChange={setClaudeProgress}
+          />
+        </div>
 
         <WorkspaceAgentPipeline agents={agents} />
       </StageSection>

@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { backendApi } from "@/services/backendApi";
 import {
   isTaskActive,
+  type ClaudeCodeProgress,
   type ClaudeCodeStatus,
   type ClaudeCodeTask,
 } from "@/components/workspace/claudeCodeModel";
@@ -93,75 +94,6 @@ const TONE: Record<"success" | "warning" | "outline", string> = {
   outline: "text-foreground",
 };
 
-/** Duration of the last successful build (about 8 minutes). Used only for the progress estimate. */
-const REFERENCE_BUILD_MS = 8 * 60 * 1000;
-
-const TASK_LABELS: Record<ClaudeCodeTask["status"], string> = {
-  running: "Běží",
-  succeeded: "Dokončeno",
-  failed: "Selhalo",
-  cancelled: "Zrušeno",
-  timed_out: "Vypršel čas",
-  interrupted: "Přerušeno",
-};
-
-/** Claude Code reports no percentage, so an active build gets an estimate capped below 100. */
-function taskPercent(task: ClaudeCodeTask, now: number): number | null {
-  if (task.status === "succeeded") return 100;
-  if (!isTaskActive(task)) return null;
-  const elapsed = now - Date.parse(task.startedAt);
-  return Math.min(
-    95,
-    Math.max(0, Math.round((elapsed / REFERENCE_BUILD_MS) * 100)),
-  );
-}
-
-function TaskProgress({ task, now }: { task: ClaudeCodeTask; now: number }) {
-  const active = isTaskActive(task);
-  const percent = taskPercent(task, now);
-  const minutes = Math.max(
-    0,
-    Math.round((now - Date.parse(task.startedAt)) / 60000),
-  );
-  const lastStep = task.progress[task.progress.length - 1];
-  return (
-    <div
-      className="space-y-2 rounded-lg border border-border/60 bg-background/40 p-4"
-      role="status"
-      aria-label="Průběh buildu"
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{TASK_LABELS[task.status]}</span>
-        {percent !== null ? (
-          <span className="text-sm font-semibold">
-            {percent} %{active ? " (odhad)" : ""}
-          </span>
-        ) : null}
-      </div>
-      {percent !== null ? (
-        <div className="h-2 w-full overflow-hidden rounded-full bg-muted">
-          <div
-            className="h-full bg-primary transition-all"
-            style={{ width: `${percent}%` }}
-          />
-        </div>
-      ) : null}
-      <p className="text-xs text-muted-foreground">
-        Běh {minutes} min · kroky: {task.progress.length} · soubory:{" "}
-        {task.files.length}
-      </p>
-      {active && lastStep ? (
-        <p className="truncate text-xs text-muted-foreground">
-          Poslední krok: {lastStep}
-        </p>
-      ) : null}
-      {task.error ? (
-        <p className="text-sm text-destructive">{task.error}</p>
-      ) : null}
-    </div>
-  );
-}
-
 type AgentReadiness =
   | { kind: "ready" }
   | { kind: "needs_input"; missing: string[] }
@@ -216,16 +148,17 @@ function engineLabel(status: ClaudeCodeStatus | null, failed: boolean) {
 function OrchestratorView({
   projectId,
   plan,
+  onProgressChange,
 }: {
   projectId: string;
   plan: ProductPlanDocument;
+  onProgressChange?: (progress: ClaudeCodeProgress) => void;
 }) {
   const [status, setStatus] = useState<ClaudeCodeStatus | null>(null);
   const [statusFailed, setStatusFailed] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [launchNote, setLaunchNote] = useState<string | null>(null);
   const [task, setTask] = useState<ClaudeCodeTask | null>(null);
-  const [now, setNow] = useState(() => Date.now());
 
   const loadTask = useCallback(async () => {
     try {
@@ -236,7 +169,6 @@ function OrchestratorView({
             Date.parse(right.startedAt) - Date.parse(left.startedAt),
         )[0] ?? null;
       setTask(latest);
-      setNow(Date.now());
     } catch {
       // Keep the last known task; the next poll retries.
     }
@@ -245,6 +177,13 @@ function OrchestratorView({
   useEffect(() => {
     void loadTask();
   }, [loadTask]);
+
+  useEffect(() => {
+    onProgressChange?.({
+      task: task ?? undefined,
+      liveProgress: task?.progress ?? [],
+    });
+  }, [task, onProgressChange]);
 
   useEffect(() => {
     if (!task || !isTaskActive(task)) return;
@@ -311,8 +250,6 @@ function OrchestratorView({
         </div>
       </div>
 
-      {task ? <TaskProgress task={task} now={now} /> : null}
-
       {launchNote ? (
         <p className="text-sm text-muted-foreground" role="status">
           {launchNote}
@@ -363,7 +300,13 @@ function OrchestratorView({
  * Build-stage entry point. Loads the approved product plan itself, because the
  * Build stage does not receive the Define panel state.
  */
-export function ProductPlanOrchestrator({ projectId }: { projectId: string }) {
+export function ProductPlanOrchestrator({
+  projectId,
+  onProgressChange,
+}: {
+  projectId: string;
+  onProgressChange?: (progress: ClaudeCodeProgress) => void;
+}) {
   const [record, setRecord] = useState<ProductPlanRecord | null | undefined>(
     undefined,
   );
@@ -405,5 +348,11 @@ export function ProductPlanOrchestrator({ projectId }: { projectId: string }) {
       </Card>
     );
   }
-  return <OrchestratorView projectId={projectId} plan={record.plan} />;
+  return (
+    <OrchestratorView
+      projectId={projectId}
+      plan={record.plan}
+      onProgressChange={onProgressChange}
+    />
+  );
 }

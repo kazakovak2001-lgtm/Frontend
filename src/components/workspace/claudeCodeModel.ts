@@ -178,3 +178,20 @@ export interface ClaudeCodeProgress {
   task?: ClaudeCodeTask;
   liveProgress: string[];
 }
+
+/** Duration of the last successful build (about 8 minutes). Used only for the progress estimate. */
+export const REFERENCE_BUILD_MS = 8 * 60 * 1000;
+
+/** Claude Code reports no percentage, so an active build gets an estimate capped below 100. */
+export function taskPercent(
+  task: Pick<ClaudeCodeTask, "status" | "startedAt">,
+  now: number,
+): number | null {
+  if (task.status === "succeeded") return 100;
+  if (!isTaskActive(task)) return null;
+  const elapsed = now - Date.parse(task.startedAt);
+  return Math.min(
+    95,
+    Math.max(0, Math.round((elapsed / REFERENCE_BUILD_MS) * 100)),
+  );
+}
