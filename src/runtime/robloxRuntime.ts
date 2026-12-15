@@ -41,6 +41,8 @@ export interface RuntimeSession {
   /** Adds a player; the first one joined is the LocalPlayer and gets a character. */
   join: (name: string) => Promise<void>;
   moveCharacter: (x: number, y: number, z: number) => Promise<void>;
+  /** Current position of the LocalPlayer's character. */
+  characterPosition: () => Promise<{ x: number; y: number; z: number }>;
   destroy: () => void;
 }
 
@@ -836,6 +838,12 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       registry.set(name, value);
     },
     join: (name) => joinPlayer(name),
+    characterPosition: async () => {
+      const [x, y, z] = (await snapshot(await currentProbeId()))
+        .slice(2, 5)
+        .map(Number);
+      return { x, y, z };
+    },
     destroy: () => {
       if (timer !== undefined) clearTimeout(timer);
       // The Lua state is released with the Lua object; nothing else to close.
