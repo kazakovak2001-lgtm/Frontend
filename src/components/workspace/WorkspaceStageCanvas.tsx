@@ -39,6 +39,7 @@ import {
 } from "@/services/workspaceStudioBridgeFields";
 import type { Agent, Project } from "@/types";
 import { ClaudeCodePanel } from "@/components/workspace/ClaudeCodePanel";
+import { ProductPlanOrchestrator } from "@/components/workspace/ProductPlanOrchestrator";
 import type { ClaudeCodeProgress } from "@/components/workspace/claudeCodeModel";
 import { ArrowRight } from "lucide-react";
 import { summarizeBrief } from "@/services/projectDesignForm";
@@ -186,6 +187,8 @@ export function WorkspaceStageCanvas({
           latestExecution={workspace?.latestExecution}
           claudeProgress={claudeProgress}
         />
+        <ProductPlanOrchestrator projectId={project.id} />
+
         <ClaudeCodePanel
           projectId={project.id}
           onProgressChange={setClaudeProgress}

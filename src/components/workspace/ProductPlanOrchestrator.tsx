@@ -5,6 +5,7 @@ import { backendApi } from "@/services/backendApi";
 import type { ClaudeCodeStatus } from "@/components/workspace/claudeCodeModel";
 import type {
   ProductPlanDocument,
+  ProductPlanRecord,
   ProductPlanSection,
 } from "@/types/productPlan";
 
@@ -138,7 +139,7 @@ function engineLabel(status: ClaudeCodeStatus | null, failed: boolean) {
   return { text: "Nepřipraven", tone: "warning" as const };
 }
 
-export function ProductPlanOrchestrator({
+function OrchestratorView({
   projectId,
   plan,
 }: {
@@ -220,4 +221,53 @@ export function ProductPlanOrchestrator({
       </ol>
     </Card>
   );
+}
+
+/**
+ * Build-stage entry point. Loads the approved product plan itself, because the
+ * Build stage does not receive the Define panel state.
+ */
+export function ProductPlanOrchestrator({ projectId }: { projectId: string }) {
+  const [record, setRecord] = useState<ProductPlanRecord | null | undefined>(
+    undefined,
+  );
+  const [failed, setFailed] = useState(false);
+
+  useEffect(() => {
+    let cancelled = false;
+    backendApi.projects.productPlan
+      .get(projectId)
+      .then((value) => {
+        if (!cancelled) setRecord(value);
+      })
+      .catch(() => {
+        if (!cancelled) setFailed(true);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [projectId]);
+
+  if (failed) {
+    return (
+      <Card className="border-border/60 bg-card/50 p-5 text-sm text-muted-foreground">
+        Plán se nepodařilo načíst, orchestrátor nelze zobrazit.
+      </Card>
+    );
+  }
+  if (record === undefined) {
+    return (
+      <Card className="border-border/60 bg-card/50 p-5 text-sm text-muted-foreground">
+        Načítám plán…
+      </Card>
+    );
+  }
+  if (record === null || !Array.isArray(record.plan?.sections)) {
+    return (
+      <Card className="border-border/60 bg-card/50 p-5 text-sm text-muted-foreground">
+        Plán ještě není vytvořen. Nejdřív ho dokonči ve fázi Define.
+      </Card>
+    );
+  }
+  return <OrchestratorView projectId={projectId} plan={record.plan} />;
 }
