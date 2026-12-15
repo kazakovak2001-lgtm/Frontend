@@ -263,13 +263,76 @@ local function fireTouched(partId, otherId)
   nodes[partId].Touched._fire(wrappers[otherId])
 end
 
+-- Scheduler for task.spawn / task.delay / task.wait. Spawned coroutines yield the
+-- time they want to wake up at; tick() resumes the ones that are due and returns
+-- the next wake time, or nil when nothing is waiting.
+local tasks = {}
+
+local function now()
+  return hostNow()
+end
+
+local function resumeNow(co, ...)
+  local ok, yielded = coroutine.resume(co, ...)
+  if not ok then
+    error(yielded, 0)
+  end
+  if coroutine.status(co) ~= "dead" then
+    table.insert(tasks, { co = co, wake = yielded })
+  end
+end
+
+task = {}
+task.wait = function(seconds)
+  local wait = seconds or (1 / 60)
+  if coroutine.isyieldable() then
+    coroutine.yield(now() + wait)
+  else
+    -- Main chunk: block the script until the time has passed.
+    hostWait(wait)
+  end
+  return wait
+end
+
+task.spawn = function(fn, ...)
+  resumeNow(coroutine.create(fn), ...)
+end
+
+task.delay = function(seconds, fn, ...)
+  local args = { ... }
+  task.spawn(function()
+    task.wait(seconds)
+    fn(table.unpack(args))
+  end)
+end
+
+local function tick()
+  local t = now()
+  local pending = tasks
+  tasks = {}
+  for _, entry in ipairs(pending) do
+    if entry.wake <= t then
+      resumeNow(entry.co)
+    else
+      table.insert(tasks, entry)
+    end
+  end
+  local nextWake = nil
+  for _, entry in ipairs(tasks) do
+    if nextWake == nil or entry.wake < nextWake then
+      nextWake = entry.wake
+    end
+  end
+  return nextWake
+end
+
 local function snapshot(id)
   local d = nodes[id]
   return d.Name, d.ClassName, d.Position.X, d.Position.Y, d.Position.Z,
     d.Size.X, d.Size.Y, d.Size.Z, d.Color.R, d.Color.G, d.Color.B,
     d.Transparency, d.Anchored
 end
-return snapshot, workspace._id, moveProbe, fireTouched, probe._id
+return snapshot, workspace._id, moveProbe, fireTouched, probe._id, tick
 `;
 
 /**
@@ -323,8 +386,13 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     hostCreate,
     hostSetParent,
     hostDestroy,
+    hostNow: () => performance.now() / 1000,
+    hostWait: (seconds: number) =>
+      new Promise<void>((resolve) =>
+        setTimeout(resolve, Math.max(0, seconds) * 1000),
+      ),
   });
-  const [snapshotFn, workspaceId, moveProbeFn, fireTouchedFn, probeId] =
+  const [snapshotFn, workspaceId, moveProbeFn, fireTouchedFn, probeId, tickFn] =
     await state.loadstring(PRELUDE, "prelude", true)();
   const moveProbe = moveProbeFn as (
     x: number,
@@ -335,6 +403,26 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     partId: number,
     otherId: number,
   ) => Promise<void>;
+  const tick = tickFn as () => Promise<number | null>;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let schedulerError: unknown;
+
+  // Resumes due coroutines, then sleeps until the next wake time.
+  const schedule = async (): Promise<void> => {
+    if (timer !== undefined) clearTimeout(timer);
+    timer = undefined;
+    // Luau calls return a result list; the wake time is its first value.
+    const [next] = (await tick()) as unknown[];
+    if (typeof next === "number") {
+      const delayMs = Math.max(0, (next - performance.now() / 1000) * 1000);
+      timer = setTimeout(() => {
+        timer = undefined;
+        schedule().catch((error: unknown) => {
+          schedulerError = error;
+        });
+      }, delayMs);
+    }
+  };
   const touching = new Set<number>();
   const snapshot = snapshotFn as (id: number) => Promise<unknown[]>;
 
@@ -378,6 +466,8 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     run: async (source, chunkName) => {
       const fn = state.loadstring(source, chunkName, true);
       const result = await fn();
+      await schedule();
+      if (schedulerError !== undefined) throw schedulerError;
       return Array.isArray(result) ? result : [result];
     },
     moveCharacter: async (x, y, z) => {
@@ -400,6 +490,9 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       for (const id of overlapping) touching.add(id);
       for (const id of entering) await fireTouched(id, probeId);
     },
-    destroy: () => state.destroy(),
+    destroy: () => {
+      if (timer !== undefined) clearTimeout(timer);
+      state.destroy();
+    },
   };
 }
