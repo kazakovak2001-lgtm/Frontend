@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { ArrowLeft, Code2, FolderTree, Globe2, Play, Zap } from "lucide-react";
 import { toast } from "sonner";
@@ -7,7 +7,12 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Textarea } from "@/components/ui/textarea";
 import { EmptyState } from "@/components/EmptyState";
-import { GameViewport } from "@/runtime/GameViewport";
+// The runtime (Three.js and luau-web) loads only when the Play page is opened.
+const GameViewport = lazy(() =>
+  import("@/runtime/GameViewport").then((module) => ({
+    default: module.GameViewport,
+  })),
+);
 import { DEMO_SCENE } from "@/runtime/demoScene";
 import { PageLoader } from "@/components/PageLoader";
 import { useProjects } from "@/contexts/ProjectsContext";
@@ -235,7 +240,15 @@ function PlaytestPage() {
         >
           {view !== "code" && (
             <Card className="relative flex min-h-72 items-center justify-center overflow-hidden border-border/60 bg-gradient-to-br from-primary/10 to-background p-4">
-              <GameViewport source={DEMO_SCENE} />
+              <Suspense
+                fallback={
+                  <div className="flex h-full min-h-72 w-full items-center justify-center text-sm">
+                    Načítám prostředí…
+                  </div>
+                }
+              >
+                <GameViewport source={DEMO_SCENE} />
+              </Suspense>
             </Card>
           )}
           {view !== "world" && (

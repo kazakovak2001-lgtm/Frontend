@@ -4,12 +4,29 @@
 //     componentTagger (dev-only), VITE_* env injection, @ path alias, React/TanStack dedupe,
 //     error logger plugins, and sandbox detection (port/host/strictPort).
 // You can pass additional config via defineConfig({ vite: { ... }, etc... }) if needed.
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "@lovable.dev/vite-tanstack-config";
+
+// luau-web bundles two WebAssembly builds. The runtime only needs the JSPI one, so
+// the Asyncify build is replaced with a stub that fails loudly if it is ever loaded.
+const asyncifyStub = fileURLToPath(
+  new URL("./src/runtime/luauAsyncifyStub.js", import.meta.url),
+);
 
 export default defineConfig({
   tanstackStart: {
     // Redirect TanStack Start's bundled server entry to src/server.ts (our SSR error wrapper).
     // nitro/vite builds from this
     server: { entry: "server" },
+  },
+  vite: {
+    resolve: {
+      alias: [
+        {
+          find: /^\.\/lib\/Luau\.Web\.Asyncify\.js$/,
+          replacement: asyncifyStub,
+        },
+      ],
+    },
   },
 });
