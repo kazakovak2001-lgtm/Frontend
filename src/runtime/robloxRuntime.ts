@@ -32,6 +32,8 @@ export interface RuntimeSession {
   /** Live nodes below the workspace. */
   gameNodes: () => Promise<NodeView[]>;
   run: (source: string, chunkName: string) => Promise<unknown[]>;
+  /** Moves the simulated character; parts it newly overlaps get their Touched event. */
+  moveCharacter: (x: number, y: number, z: number) => Promise<void>;
   destroy: () => void;
 }
 
@@ -53,6 +55,30 @@ const PRELUDE = `
 local nodes = {}
 local wrappers = {}
 local nextId = 0
+
+local function createSignal()
+  local handlers = {}
+  local signal = {}
+  signal.Connect = function(_self, fn)
+    table.insert(handlers, fn)
+    local connection = {}
+    connection.Disconnect = function(_c)
+      for i, h in ipairs(handlers) do
+        if h == fn then
+          table.remove(handlers, i)
+          return
+        end
+      end
+    end
+    return connection
+  end
+  signal._fire = function(arg)
+    local copy = {}
+    for i, h in ipairs(handlers) do copy[i] = h end
+    for _, h in ipairs(copy) do h(arg) end
+  end
+  return signal
+end
 
 local function linkChild(parentId, id)
   table.insert(nodes[parentId]._childIds, id)
@@ -86,6 +112,7 @@ local function createNode(className)
   }
   nodes[id] = data
   hostCreate(id, className)
+  data.Touched = createSignal()
 
   data.Destroy = function(_self)
     unlinkChild(data._parentId, id)
@@ -127,6 +154,18 @@ local function createNode(className)
       if nodes[childId].ClassName == className then
         return wrappers[childId]
       end
+    end
+    return nil
+  end
+
+  data.FindFirstAncestorOfClass = function(_self, className)
+    local parentId = data._parentId
+    while parentId ~= nil do
+      local ancestor = nodes[parentId]
+      if ancestor.ClassName == className then
+        return wrappers[parentId]
+      end
+      parentId = ancestor._parentId
     end
     return nil
   end
@@ -207,13 +246,30 @@ game = {
   end,
 }
 
+-- Simulated character. It stays outside the workspace, so it is not drawn as
+-- game geometry. Its probe part is moved by the host to make touches happen.
+local character = createNode("Model")
+character.Name = "Character"
+local probe = createNode("Part")
+probe.Name = "Probe"
+probe.Size = Vector3.new(2, 5, 2)
+probe.Parent = character
+
+local function moveProbe(x, y, z)
+  probe.Position = Vector3.new(x, y, z)
+end
+
+local function fireTouched(partId, otherId)
+  nodes[partId].Touched._fire(wrappers[otherId])
+end
+
 local function snapshot(id)
   local d = nodes[id]
   return d.Name, d.ClassName, d.Position.X, d.Position.Y, d.Position.Z,
     d.Size.X, d.Size.Y, d.Size.Z, d.Color.R, d.Color.G, d.Color.B,
     d.Transparency, d.Anchored
 end
-return snapshot, workspace._id
+return snapshot, workspace._id, moveProbe, fireTouched, probe._id
 `;
 
 /**
@@ -268,11 +324,18 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
     hostSetParent,
     hostDestroy,
   });
-  const [snapshotFn, workspaceId] = await state.loadstring(
-    PRELUDE,
-    "prelude",
-    true,
-  )();
+  const [snapshotFn, workspaceId, moveProbeFn, fireTouchedFn, probeId] =
+    await state.loadstring(PRELUDE, "prelude", true)();
+  const moveProbe = moveProbeFn as (
+    x: number,
+    y: number,
+    z: number,
+  ) => Promise<void>;
+  const fireTouched = fireTouchedFn as (
+    partId: number,
+    otherId: number,
+  ) => Promise<void>;
+  const touching = new Set<number>();
   const snapshot = snapshotFn as (id: number) => Promise<unknown[]>;
 
   const view = async (entry: TreeEntry): Promise<NodeView> => {
@@ -316,6 +379,26 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       const fn = state.loadstring(source, chunkName, true);
       const result = await fn();
       return Array.isArray(result) ? result : [result];
+    },
+    moveCharacter: async (x, y, z) => {
+      await moveProbe(x, y, z);
+      const [px, py, pz, sx, sy, sz] = (await snapshot(probeId))
+        .slice(2, 8)
+        .map(Number);
+      const overlapping = new Set<number>();
+      for (const entry of underWorkspace()) {
+        if (!isPart({ className: entry.className })) continue;
+        const [, , ox, oy, oz, osx, osy, osz] = await snapshot(entry.id);
+        const hit =
+          Math.abs(Number(ox) - px) <= (Number(osx) + sx) / 2 &&
+          Math.abs(Number(oy) - py) <= (Number(osy) + sy) / 2 &&
+          Math.abs(Number(oz) - pz) <= (Number(osz) + sz) / 2;
+        if (hit) overlapping.add(entry.id);
+      }
+      const entering = [...overlapping].filter((id) => !touching.has(id));
+      touching.clear();
+      for (const id of overlapping) touching.add(id);
+      for (const id of entering) await fireTouched(id, probeId);
     },
     destroy: () => state.destroy(),
   };
