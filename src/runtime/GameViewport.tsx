@@ -7,6 +7,14 @@ import {
 import { buildScene } from "@/runtime/threeScene";
 import { layoutGui, type GuiElement } from "@/runtime/guiLayout";
 import type { GameProgram } from "@/runtime/gameProgram";
+import {
+  collidableBoxes,
+  spawnPoint,
+  stepCharacter,
+  unstick,
+  type BodyState,
+  type Box,
+} from "@/runtime/characterPhysics";
 
 type ViewportState =
   | { kind: "loading" }
@@ -30,8 +38,8 @@ const ALIGN_Y: Record<string, "flex-start" | "center" | "flex-end"> = {
   Bottom: "flex-end",
 };
 
-// Keyboard movement: WASD and the arrow keys move the LocalPlayer's character
-// on the ground plane, relative to the camera's fixed forward direction.
+// Keyboard movement: WASD and the arrow keys walk the LocalPlayer's character,
+// the space bar jumps. Directions are relative to the camera's fixed heading.
 const MOVE_KEYS: Record<string, Vec3> = {
   w: { x: 0, y: 0, z: -1 },
   arrowup: { x: 0, y: 0, z: -1 },
@@ -42,8 +50,10 @@ const MOVE_KEYS: Record<string, Vec3> = {
   d: { x: 1, y: 0, z: 0 },
   arrowright: { x: 1, y: 0, z: 0 },
 };
-const WALK_SPEED = 16; // studs per second
+const JUMP_KEY = " ";
 const REFRESH_MS = 250;
+/** A character that falls this far below the world is put back at its spawn. */
+const VOID_Y = -150;
 
 function disposeScene(scene: THREE.Scene) {
   scene.traverse((object) => {
@@ -85,8 +95,12 @@ export function GameViewport({
   const containerRef = useRef<HTMLDivElement>(null);
   const [state, setState] = useState<ViewportState>({ kind: "loading" });
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // An error raised by a game script while the game runs. Roblox prints it and
+  // keeps playing, so it is shown here without stopping the viewport.
+  const [warning, setWarning] = useState<string | null>(null);
 
   useEffect(() => {
+    setWarning(null);
     const container = containerRef.current;
     if (!container) return;
 
@@ -97,9 +111,13 @@ export function GameViewport({
     let scene: THREE.Scene | null = null;
     let refreshTimer: ReturnType<typeof setInterval> | undefined;
     let refreshing = false;
-    let moving = false;
+    let syncing = false;
     const pressed = new Set<string>();
-    let character: Vec3 = { x: 0, y: 0, z: 0 };
+    let body: BodyState = { x: 0, y: 0, z: 0, vy: 0, grounded: false };
+    let spawn: BodyState = body;
+    // The position the runtime last received, so only real movement is sent.
+    let sent: Vec3 = { x: body.x, y: body.y, z: body.z };
+    let solids: Box[] = [];
     let lastFrame = 0;
     let onResize: (() => void) | null = null;
 
@@ -113,8 +131,8 @@ export function GameViewport({
 
     const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
     const followCamera = () => {
-      camera.position.set(character.x, character.y + 30, character.z + 40);
-      camera.lookAt(character.x, character.y, character.z);
+      camera.position.set(body.x, body.y + 30, body.z + 40);
+      camera.lookAt(body.x, body.y, body.z);
     };
     followCamera();
 
@@ -128,6 +146,13 @@ export function GameViewport({
         const next = buildScene(nodes);
         if (scene) disposeScene(scene);
         scene = next;
+        // The character is not an obstacle to itself.
+        const characterParts = new Set(
+          nodes
+            .filter((node) => node.name === "HumanoidRootPart")
+            .map((node) => node.id),
+        );
+        solids = collidableBoxes(nodes, characterParts);
         setState({
           kind: "ready",
           gui,
@@ -143,20 +168,24 @@ export function GameViewport({
       }
     };
 
-    const move = async (delta: Vec3, seconds: number) => {
-      if (!session || moving) return;
-      moving = true;
+    // Sends the character's position to the runtime, which fires Touched for
+    // the parts it now overlaps. One call at a time; the latest position wins.
+    const sync = async () => {
+      if (!session || syncing) return;
+      if (body.x === sent.x && body.y === sent.y && body.z === sent.z) return;
+      syncing = true;
+      const target = { x: body.x, y: body.y, z: body.z };
       try {
-        character = {
-          x: character.x + delta.x * WALK_SPEED * seconds,
-          y: character.y,
-          z: character.z + delta.z * WALK_SPEED * seconds,
-        };
-        await session.moveCharacter(character.x, character.y, character.z);
+        await session.moveCharacter(target.x, target.y, target.z);
+        sent = target;
       } catch (error) {
-        fail(error);
+        // A Touched handler of the game failed. The character did move.
+        sent = target;
+        if (!cancelled) {
+          setWarning(error instanceof Error ? error.message : String(error));
+        }
       } finally {
-        moving = false;
+        syncing = false;
       }
     };
 
@@ -165,19 +194,23 @@ export function GameViewport({
       const seconds = lastFrame ? Math.min((now - lastFrame) / 1000, 0.1) : 0;
       lastFrame = now;
 
-      let dx = 0;
-      let dz = 0;
+      let moveX = 0;
+      let moveZ = 0;
       for (const key of pressed) {
         const dir = MOVE_KEYS[key];
         if (dir) {
-          dx += dir.x;
-          dz += dir.z;
+          moveX += dir.x;
+          moveZ += dir.z;
         }
       }
-      if ((dx !== 0 || dz !== 0) && seconds > 0) {
-        const length = Math.hypot(dx, dz);
-        void move({ x: dx / length, y: 0, z: dz / length }, seconds);
-      }
+      body = stepCharacter(
+        body,
+        { moveX, moveZ, jump: pressed.has(JUMP_KEY) },
+        seconds,
+        solids,
+      );
+      if (body.y < VOID_Y) body = { ...spawn };
+      void sync();
       followCamera();
       renderer.render(scene, camera);
       frame = requestAnimationFrame(loop);
@@ -186,7 +219,7 @@ export function GameViewport({
     const onKeyDown = (event: KeyboardEvent) => {
       if (isTypingTarget(event.target)) return;
       const key = event.key.toLowerCase();
-      if (!MOVE_KEYS[key]) return;
+      if (!MOVE_KEYS[key] && key !== JUMP_KEY) return;
       pressed.add(key);
       event.preventDefault();
     };
@@ -216,10 +249,18 @@ export function GameViewport({
           await session.run(script.source, script.name);
         }
         if (cancelled) return;
-        character = await session.characterPosition();
+        const origin = await session.characterPosition();
+        body = { ...origin, vy: 0, grounded: false };
+        spawn = { ...body };
+        sent = origin;
 
         renderer = new THREE.WebGLRenderer({ antialias: true });
         renderer.setPixelRatio(window.devicePixelRatio);
+        // The canvas fills the container instead of sizing it, so the viewport
+        // keeps the width of its card.
+        renderer.domElement.style.width = "100%";
+        renderer.domElement.style.height = "100%";
+        renderer.domElement.style.display = "block";
         container.appendChild(renderer.domElement);
 
         const fit = () => {
@@ -238,6 +279,25 @@ export function GameViewport({
         window.addEventListener("blur", onBlur);
 
         await refresh();
+        if (cancelled) return;
+
+        // The character spawns on the game's SpawnLocation, as in Roblox, and is
+        // lifted clear of any part it would otherwise start inside.
+        const point = spawnPoint(await session.gameNodes());
+        body = unstick(
+          {
+            x: point?.x ?? body.x,
+            y: point?.y ?? body.y,
+            z: point?.z ?? body.z,
+            vy: 0,
+            grounded: false,
+          },
+          solids,
+        );
+        spawn = { ...body };
+        await session.moveCharacter(body.x, body.y, body.z);
+        sent = { x: body.x, y: body.y, z: body.z };
+
         refreshTimer = setInterval(() => void refresh(), REFRESH_MS);
         frame = requestAnimationFrame(loop);
       } catch (error) {
@@ -269,8 +329,8 @@ export function GameViewport({
     state.kind === "ready" && size.width > 0 ? layoutGui(state.gui, size) : [];
 
   return (
-    <div className="relative h-full min-h-72 w-full">
-      <div ref={containerRef} className="h-full w-full" />
+    <div className="relative h-full min-h-[420px] w-full">
+      <div ref={containerRef} className="absolute inset-0" />
       <div className="pointer-events-none absolute inset-0 overflow-hidden">
         {boxes.map((box) => {
           const el = box.element;
@@ -309,7 +369,15 @@ export function GameViewport({
       </div>
       {state.kind === "ready" ? (
         <p className="pointer-events-none absolute bottom-2 left-2 rounded bg-black/40 px-2 py-1 text-[11px] text-white/70">
-          WASD / šipky: pohyb
+          WASD / šipky: pohyb, mezerník: skok
+        </p>
+      ) : null}
+      {state.kind === "ready" && warning ? (
+        <p
+          role="status"
+          className="pointer-events-none absolute bottom-2 right-2 max-w-[70%] rounded bg-black/60 px-2 py-1 text-[11px] text-red-300"
+        >
+          Script error: {warning}
         </p>
       ) : null}
       {state.kind !== "ready" ? (
