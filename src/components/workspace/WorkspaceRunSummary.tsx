@@ -10,6 +10,7 @@ import type { WorkspaceExecution } from "@/services/workspaceReadModel";
 import { summarizeRun } from "@/components/workspace/workspaceRun";
 import {
   describeTaskStatus,
+  taskPercent,
   type ClaudeCodeProgress,
 } from "@/components/workspace/claudeCodeModel";
 import { cn } from "@/lib/utils";
@@ -69,7 +70,7 @@ export function WorkspaceRunSummary({
             : `Claude Code build: ${describeTaskStatus(task.status).label.toLowerCase()}`,
         detail:
           task.status === "running" ? (lastLine ?? "Starting…") : undefined,
-        percent: undefined,
+        percent: taskPercent(task, Date.now()) ?? undefined,
       }
     : legacy;
   const stepLabel =

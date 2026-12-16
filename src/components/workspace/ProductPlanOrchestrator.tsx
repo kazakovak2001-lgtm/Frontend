@@ -1,9 +1,14 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { backendApi } from "@/services/backendApi";
-import type { ClaudeCodeStatus } from "@/components/workspace/claudeCodeModel";
+import {
+  isTaskActive,
+  type ClaudeCodeProgress,
+  type ClaudeCodeStatus,
+  type ClaudeCodeTask,
+} from "@/components/workspace/claudeCodeModel";
 import type {
   ProductPlanDocument,
   ProductPlanRecord,
@@ -143,14 +148,48 @@ function engineLabel(status: ClaudeCodeStatus | null, failed: boolean) {
 function OrchestratorView({
   projectId,
   plan,
+  onProgressChange,
 }: {
   projectId: string;
   plan: ProductPlanDocument;
+  onProgressChange?: (progress: ClaudeCodeProgress) => void;
 }) {
   const [status, setStatus] = useState<ClaudeCodeStatus | null>(null);
   const [statusFailed, setStatusFailed] = useState(false);
   const [launching, setLaunching] = useState(false);
   const [launchNote, setLaunchNote] = useState<string | null>(null);
+  const [task, setTask] = useState<ClaudeCodeTask | null>(null);
+
+  const loadTask = useCallback(async () => {
+    try {
+      const tasks = await backendApi.claudeCode.tasks(projectId);
+      const latest =
+        [...tasks].sort(
+          (left, right) =>
+            Date.parse(right.startedAt) - Date.parse(left.startedAt),
+        )[0] ?? null;
+      setTask(latest);
+    } catch {
+      // Keep the last known task; the next poll retries.
+    }
+  }, [projectId]);
+
+  useEffect(() => {
+    void loadTask();
+  }, [loadTask]);
+
+  useEffect(() => {
+    onProgressChange?.({
+      task: task ?? undefined,
+      liveProgress: task?.progress ?? [],
+    });
+  }, [task, onProgressChange]);
+
+  useEffect(() => {
+    if (!task || !isTaskActive(task)) return;
+    const id = window.setInterval(() => void loadTask(), 5000);
+    return () => window.clearInterval(id);
+  }, [task, loadTask]);
 
   useEffect(() => {
     let cancelled = false;
@@ -168,14 +207,18 @@ function OrchestratorView({
   }, [projectId]);
 
   const engine = engineLabel(status, statusFailed);
-  const canLaunch = status?.enabled === true && status.state === "ready";
+  const canLaunch =
+    status?.enabled === true &&
+    status.state === "ready" &&
+    !(task !== null && isTaskActive(task));
 
   const launch = async () => {
     setLaunching(true);
     setLaunchNote(null);
     try {
       await backendApi.claudeCode.start(projectId, { mode: "create" });
-      setLaunchNote("Úloha spuštěna. Průběh se zobrazí u jednotlivých agentů.");
+      setLaunchNote("Úloha spuštěna. Průběh je níže.");
+      void loadTask();
     } catch (error) {
       setLaunchNote(
         error instanceof Error ? error.message : "Spuštění se nepodařilo.",
@@ -257,7 +300,13 @@ function OrchestratorView({
  * Build-stage entry point. Loads the approved product plan itself, because the
  * Build stage does not receive the Define panel state.
  */
-export function ProductPlanOrchestrator({ projectId }: { projectId: string }) {
+export function ProductPlanOrchestrator({
+  projectId,
+  onProgressChange,
+}: {
+  projectId: string;
+  onProgressChange?: (progress: ClaudeCodeProgress) => void;
+}) {
   const [record, setRecord] = useState<ProductPlanRecord | null | undefined>(
     undefined,
   );
@@ -299,5 +348,11 @@ export function ProductPlanOrchestrator({ projectId }: { projectId: string }) {
       </Card>
     );
   }
-  return <OrchestratorView projectId={projectId} plan={record.plan} />;
+  return (
+    <OrchestratorView
+      projectId={projectId}
+      plan={record.plan}
+      onProgressChange={onProgressChange}
+    />
+  );
 }
