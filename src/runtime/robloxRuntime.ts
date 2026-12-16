@@ -25,6 +25,7 @@ export interface NodeView {
   color: { r: number; g: number; b: number };
   transparency: number;
   anchored: boolean;
+  canCollide: boolean;
 }
 
 export interface RuntimeSession {
@@ -55,6 +56,9 @@ interface TreeEntry {
 }
 
 const PART_CLASSES = new Set(["Part", "SpawnLocation"]);
+const TOUCH_MARGIN = 0.05;
+/** The root part is the torso; the legs reach this far below it. */
+const LEG_LENGTH = 2;
 
 export function isPart(node: Pick<NodeView, "className">): boolean {
   return PART_CLASSES.has(node.className);
@@ -139,6 +143,7 @@ local function createNode(className)
     Color = { R = 1, G = 1, B = 1 },
     Transparency = 0,
     Anchored = true,
+    CanCollide = true,
   }
   for key, value in pairs(guiDefaults[className] or {}) do
     data[key] = value
@@ -541,7 +546,7 @@ local function snapshot(id)
   local d = nodes[id]
   return d.Name, d.ClassName, number(d.Position.X), number(d.Position.Y), number(d.Position.Z),
     number(d.Size.X), number(d.Size.Y), number(d.Size.Z), number(d.Color.R), number(d.Color.G), number(d.Color.B),
-    number(d.Transparency), d.Anchored
+    number(d.Transparency), d.Anchored, d.CanCollide
 end
 return snapshot, workspace._id, moveProbe, fireTouched, probeIdOf, tick, joinPlayer, guiSnapshot
 `;
@@ -760,8 +765,22 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
   const snapshot = snapshotFn as (id: number) => Promise<unknown[]>;
 
   const view = async (entry: TreeEntry): Promise<NodeView> => {
-    const [name, , px, py, pz, sx, sy, sz, r, g, b, transparency, anchored] =
-      await snapshot(entry.id);
+    const [
+      name,
+      ,
+      px,
+      py,
+      pz,
+      sx,
+      sy,
+      sz,
+      r,
+      g,
+      b,
+      transparency,
+      anchored,
+      canCollide,
+    ] = await snapshot(entry.id);
     return {
       id: entry.id,
       className: entry.className,
@@ -773,6 +792,7 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
       color: { r: Number(r), g: Number(g), b: Number(b) },
       transparency: Number(transparency),
       anchored: Boolean(anchored),
+      canCollide: canCollide !== false && canCollide !== null,
     };
   };
 
@@ -813,10 +833,13 @@ export async function createRuntimeSession(): Promise<RuntimeSession> {
         if (!isPart({ className: entry.className })) continue;
         if (entry.id === probeId) continue;
         const [, , ox, oy, oz, osx, osy, osz] = await snapshot(entry.id);
+        // Resting against a part counts as touching it, as in Roblox, so the
+        // test allows a small margin for rounding.
         const hit =
-          Math.abs(Number(ox) - px) <= (Number(osx) + sx) / 2 &&
-          Math.abs(Number(oy) - py) <= (Number(osy) + sy) / 2 &&
-          Math.abs(Number(oz) - pz) <= (Number(osz) + sz) / 2;
+          Math.abs(Number(ox) - px) <= (Number(osx) + sx) / 2 + TOUCH_MARGIN &&
+          Math.abs(Number(oy) - (py - LEG_LENGTH / 2)) <=
+            (Number(osy) + sy + LEG_LENGTH) / 2 + TOUCH_MARGIN &&
+          Math.abs(Number(oz) - pz) <= (Number(osz) + sz) / 2 + TOUCH_MARGIN;
         if (hit) overlapping.add(entry.id);
       }
       const entering = [...overlapping].filter((id) => !touching.has(id));
