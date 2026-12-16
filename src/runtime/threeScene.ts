@@ -5,7 +5,15 @@
 import * as THREE from "three";
 import { isPart, type NodeView } from "./robloxRuntime.ts";
 
-export function buildScene(nodes: NodeView[]): THREE.Scene {
+export interface SceneOptions {
+  /** Nodes for which this returns true are left out, for example parts drawn another way. */
+  skip?: (node: NodeView) => boolean;
+}
+
+export function buildScene(
+  nodes: NodeView[],
+  options: SceneOptions = {},
+): THREE.Scene {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x0b1020);
   scene.add(new THREE.AmbientLight(0xffffff, 0.6));
@@ -14,7 +22,7 @@ export function buildScene(nodes: NodeView[]): THREE.Scene {
   scene.add(sun);
 
   for (const node of nodes) {
-    if (!isPart(node)) continue;
+    if (!isPart(node) || options.skip?.(node)) continue;
     const geometry = new THREE.BoxGeometry(
       node.size.x,
       node.size.y,
