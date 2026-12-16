@@ -5,6 +5,7 @@ import {
   type RuntimeSession,
 } from "@/runtime/robloxRuntime";
 import { buildScene } from "@/runtime/threeScene";
+import { createAvatar } from "@/runtime/avatar";
 import { layoutGui, type GuiElement } from "@/runtime/guiLayout";
 import type { GameProgram } from "@/runtime/gameProgram";
 import {
@@ -120,6 +121,8 @@ export function GameViewport({
     let solids: Box[] = [];
     let lastFrame = 0;
     let onResize: (() => void) | null = null;
+    // The player's figure. It outlives the scene, which is rebuilt every refresh.
+    const avatar = createAvatar();
 
     const fail = (error: unknown) => {
       if (cancelled) return;
@@ -143,8 +146,15 @@ export function GameViewport({
         const nodes = await session.gameNodes();
         const gui = await session.gui();
         if (cancelled || !renderer) return;
-        const next = buildScene(nodes);
-        if (scene) disposeScene(scene);
+        // The figure replaces the character's bare root part.
+        const next = buildScene(nodes, {
+          skip: (node) => node.name === "HumanoidRootPart",
+        });
+        next.add(avatar.group);
+        if (scene) {
+          scene.remove(avatar.group);
+          disposeScene(scene);
+        }
         scene = next;
         // The character is not an obstacle to itself.
         const characterParts = new Set(
@@ -210,6 +220,17 @@ export function GameViewport({
         solids,
       );
       if (body.y < VOID_Y) body = { ...spawn };
+      avatar.update(
+        {
+          x: body.x,
+          y: body.y,
+          z: body.z,
+          moveX,
+          moveZ,
+          grounded: body.grounded,
+        },
+        seconds,
+      );
       void sync();
       followCamera();
       renderer.render(scene, camera);
@@ -317,7 +338,11 @@ export function GameViewport({
       window.removeEventListener("blur", onBlur);
       session?.destroy();
       session = null;
-      if (scene) disposeScene(scene);
+      if (scene) {
+        scene.remove(avatar.group);
+        disposeScene(scene);
+      }
+      avatar.dispose();
       if (renderer) {
         renderer.dispose();
         renderer.domElement.remove();
